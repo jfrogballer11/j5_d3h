@@ -7,7 +7,7 @@
 Add --coin ETH for Ethereum. Needs: pip install numpy pandas
 Only reads public prices. It has no Kalshi login and cannot place orders.
 """
-import argparse, csv, json, os, sys, time
+import argparse, csv, json, os, random, sys, time
 import urllib.error, urllib.parse, urllib.request
 from datetime import datetime, timezone
 import numpy as np
@@ -23,10 +23,11 @@ FIELDS = ["minute", "ticker", "source", "strike", "coin_price", "coin_ref", "fai
           "yes_ask", "no_ask", "trend", "ssl", "volume_ok", "matches_above", "setup"]
 
 
-def get(url, **params):
+def get(url, tries=10, **params):
     if params:
         url += "?" + urllib.parse.urlencode(params, safe=",")
-    for attempt in range(6):
+    for attempt in range(tries):
+        wait = min(2 ** attempt, 20)
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "price-recorder/1.0"})
             with urllib.request.urlopen(req, timeout=15) as r:
@@ -35,9 +36,15 @@ def get(url, **params):
             if e.code != 429 and e.code < 500:
                 raise
             err = e
+            if e.code == 429:              # wait as long as the site asks, plus a little
+                try:
+                    wait = float(e.headers.get("x-ratelimit-reset") or e.headers.get("retry-after") or wait)
+                except ValueError:
+                    pass
+                wait = min(wait, 60) + random.uniform(0.5, 3)
         except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
             err = e
-        time.sleep(min(2 ** attempt, 20))
+        time.sleep(wait)
     raise RuntimeError(f"no answer from {urllib.parse.urlsplit(url).netloc}: {err}")
 
 
@@ -162,6 +169,9 @@ def history(coin, days):
     old = log.rows()
     seen = set(zip(old.ticker, old.minute))
     log.add_results(done)
+    counts = old.ticker.value_counts()
+    done = [m for m in done if counts.get(m["ticker"], 0) < 14]
+    print(f"{len(done)} contracts still to fetch")
     total = 0
     for c in range(0, len(done), 25):          # Kalshi limit: 10,000 candles per request
         part = done[c : c + 25]
@@ -205,21 +215,26 @@ def record(coin, loops=None):
         now = int(os.environ.get("RECORDER_NOW") or time.time())
         minute = now // 60
         try:
-            r = get(f"{KALSHI}/markets", series_ticker=series, status="open", limit=20)
+            r = get(f"{KALSHI}/markets", tries=4, series_ticker=series, status="open", limit=20)
+            on_time = os.environ.get("RECORDER_NOW") or time.time() - minute * 60 < 20
             live = [m for m in r["markets"] if is_15m(m) and ts(m["open_time"]) <= now < ts(m["close_time"])]
             start = minute // 15 * 15 - WARMUP
             have = start if raw is None else max(start, int(raw.index[-1]) - 2)
-            for _ in range(4):                      # the newest bar can arrive a little late
+            for attempt in range(6):                # the newest bar can arrive a little late
+                # Coinbase caches each exact request, so widen the range to get a fresh answer
+                have = have if attempt == 0 else max(start, min(have, minute - 5) - 1)
                 new = bars(coin, have, minute)
                 raw = new if raw is None else pd.concat([raw[raw.index < have], new])
                 if len(raw) and raw.index[-1] == minute - 1:
                     break
-                time.sleep(1.5)
+                time.sleep(1)
             else:
                 print("  newest price bar is missing, skipping this minute")
                 continue
             raw = raw[raw.index >= start]
-            if live and minute % 15:
+            if live and minute % 15 and not on_time:
+                print("  Kalshi answered too late for a fair comparison, skipping this minute", flush=True)
+            elif live and minute % 15:
                 m = live[0]
                 d = fill(raw, start, minute // 15 * 15 + 15)   # future minutes are padding only
                 row = make_row(B.signals(d), d, minute - 1 - start, m,
@@ -320,5 +335,7 @@ if __name__ == "__main__":
     try:
         {"history": lambda: history(a.coin, a.days), "record": lambda: record(a.coin),
          "report": lambda: report(a.coin)}[a.command]()
+    except RuntimeError as e:
+        sys.exit(f"\nStopped: {e}\nAnything already saved is kept. Run the same command later to continue.")
     except KeyboardInterrupt:
         print("\nStopped. Everything recorded so far is saved.")
