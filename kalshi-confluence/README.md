@@ -77,6 +77,16 @@ In the report, trust a profit only if there are 200+ trades, the whole 95% range
 It uses Coinbase prices, while Kalshi settles on a multi-exchange index, and it assumes
 one contract is available at the quoted price.
 
+### Result on real Kalshi prices (BTC, 8 Nov - 23 Dec 2026, 4,273 contracts)
+| Strategy | Trades | Won | Avg paid | Profit per contract after fees | 95% range |
+|---|---|---|---|---|---|
+| 5 checks, any price | 1,599 | 71% | 71c | -1.5c | -3.7 to +0.6 |
+| 5 checks + cheap (the bot's BUY) | 232 | 77% | 77c | -1.5c | -6.7 to +3.7 |
+| Cheap only, no checks | 1,228 | 49% | 47c | 0.0c | -2.4 to +2.4 |
+
+**No proven edge.** Kalshi's own price predicted results about as well as the bot's fair value, or slightly better.
+Kalshi moves older contracts to a separate archive after roughly 7 weeks, which `history` does not read.
+
 ## Honest caveats
 - This uses quantitative ("quant") math, not quantum computing. TradingView can't run quantum hardware.
 - If the bot says Kalshi is far off fair value, the bot may be the one that's wrong.
