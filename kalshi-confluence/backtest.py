@@ -110,10 +110,10 @@ def first_per_window(mask):
     return w * 15 + m[w].argmax(axis=1)
 
 
-def main():
+def signals(d):
+    """All rule inputs for 1-minute bars d (length must be a multiple of 15, starting on :00/:15/:30/:45)."""
     global ret, strike_w, close
-    d = load(sys.argv[1])
-    close = d.close.to_numpy()
+    close = d.close.to_numpy(float)
     n = len(close)
     ret = np.zeros(n)
     ret[1:] = close[1:] / close[:-1] - 1
@@ -124,7 +124,7 @@ def main():
     strike, up = np.repeat(strike_w, 15), np.repeat(settle >= strike_w, 15)
 
     bias = np.repeat(trend(d), 15)
-    hi, lo = hma(d.high.to_numpy(), 30), hma(d.low.to_numpy(), 30)
+    hi, lo = hma(d.high.to_numpy(float), 30), hma(d.low.to_numpy(float), 30)
     h = pd.Series(np.where(close > hi, 1.0, np.where(close < lo, -1.0, np.nan)))
     hlv = h.ffill().fillna(0).to_numpy()
     vf, vs = ema(d.volume, 6), ema(d.volume, 13)
@@ -137,6 +137,13 @@ def main():
     old = np.clip(ncdf(z / np.sqrt(left)), 0.01, 0.99)
     # the last minute is averaged, which removes 2/3 of a minute of variance
     fair = np.clip(ncdf(z / np.sqrt(np.maximum(left - 2 / 3, 1 / 3))), 0.01, 0.99)
+    return dict(k=k, strike=strike, up=up, bias=bias, hlv=hlv, vol_ok=vol_ok, old=old, fair=fair)
+
+
+def main():
+    s = signals(load(sys.argv[1]))
+    k, up, bias, hlv, vol_ok, old, fair = (s[x] for x in ("k", "up", "bias", "hlv", "vol_ok", "old", "fair"))
+    n = len(k)
 
     ok = (np.arange(n) > SEARCH + 1000) & (k < ENTRY_MIN)
     print("\nFair value check (bars in the entry window)")

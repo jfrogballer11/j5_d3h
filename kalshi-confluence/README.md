@@ -60,6 +60,23 @@ this data has no real Kalshi prices, and strike/settlement are approximated from
 Run it: download BTCUSDT 1m monthly zips from data.binance.vision, then
 `python3 backtest.py FOLDER` (needs numpy and pandas).
 
+## Price recorder: is Kalshi ever cheap enough?
+`recorder.py` saves real Kalshi YES/NO prices next to the bot's fair value, then works out
+what you would have made after fees. It only reads public prices: no login, and it can't place orders.
+
+Run it on a computer with Python (`pip install numpy pandas`), from this folder:
+
+1. `python3 recorder.py history --days 30` fills in past weeks from Kalshi's public price history.
+2. `python3 recorder.py record` keeps recording live, once a minute. Leave it running.
+3. `python3 recorder.py report` shows the results.
+
+Add `--coin ETH` for Ethereum. Files are saved in `data/`, which is not uploaded to GitHub.
+
+In the report, trust a profit only if there are 200+ trades, the whole 95% range is above zero,
+**and** "1 min late" is still positive. Otherwise it was probably luck or a price you couldn't have got.
+It uses Coinbase prices, while Kalshi settles on a multi-exchange index, and it assumes
+one contract is available at the quoted price.
+
 ## Honest caveats
 - This uses quantitative ("quant") math, not quantum computing. TradingView can't run quantum hardware.
 - If the bot says Kalshi is far off fair value, the bot may be the one that's wrong.
