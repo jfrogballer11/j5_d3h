@@ -21,6 +21,13 @@ entryWindow = input.int(8, "Only signal in first N minutes", minval = 1, group =
 edgeMargin  = input.int(5, "Safety margin for max price (cents)", minval = 0, maxval = 30, group = grpC)
 volLen      = input.int(60, "Volatility lookback for fair value (bars)", minval = 10, group = grpC, tooltip = "Fair value = chance the price finishes at or above the strike, from recent 1m volatility and time left (normal model).")
 
+grpQ = "Quant edge + bet size"
+yesAsk   = input.int(0, "Kalshi YES price now (cents, 0 = not typed)", minval = 0, maxval = 99, group = grpQ, tooltip = "Type the live buy price from Kalshi. Update it every contract: an old price gives a wrong answer.")
+noAsk    = input.int(0, "Kalshi NO price now (cents, 0 = not typed)", minval = 0, maxval = 99, group = grpQ)
+bankroll = input.float(0.0, "Bankroll in $ (0 = hide bet size)", minval = 0, group = grpQ)
+kellyFr  = input.float(0.25, "Kelly fraction", minval = 0.05, maxval = 1.0, step = 0.05, group = grpQ, tooltip = "Full Kelly (1.0) is very risky when the fair value is slightly wrong. 0.25 is a common cautious choice.")
+maxRisk  = input.float(1.0, "Most to risk per contract window (% of bankroll)", minval = 0.1, maxval = 10, step = 0.1, group = grpQ)
+
 grpB = "1) 15m trend (SSL Hybrid baseline)"
 htfTf  = input.timeframe("15", "Trend timeframe", group = grpB)
 blLen  = input.int(50, "McGinley length", minval = 2, group = grpB)
@@ -133,6 +140,7 @@ barsLeft = math.max(1, math.round((tEnd - time_close) / barMs))
 
 // ---------------- Fair value (volatility model) ----------------
 // P(YES) = N( ln(price / strike) / (1m volatility * sqrt(minutes left)) )
+// Settlement is a 60-second average, which removes about 2/3 of a minute of variance.
 f_ncdf(x) =>
     t = 1.0 / (1.0 + 0.2316419 * math.abs(x))
     d = 0.3989423 * math.exp(-x * x / 2.0)
@@ -145,9 +153,32 @@ f_fee(cents) =>
     math.ceil(0.07 * pp * (1.0 - pp) * 100.0)
 
 sig1m = ta.stdev(math.log(close / close[1]), volLen)
-sigLeft = sig1m * math.sqrt(barsLeft)
-fairYes = na(strike) or na(sigLeft) ? na : sigLeft <= 0 ? (close >= strike ? 99.0 : 1.0) : math.max(1.0, math.min(99.0, 100.0 * f_ncdf(math.log(close / strike) / sigLeft)))
+sigLeft = sig1m * math.sqrt(math.max(barsLeft - 2.0 / 3.0, 1.0 / 3.0))
+// Compare like with like: a multi-exchange strike needs a multi-exchange price
+fairPx = strikeMode == "Chart open" and strikeIn == 0 ? close : composite
+f_fair(k) =>
+    na(k) or na(sigLeft) or na(fairPx) ? na : sigLeft <= 0 ? (fairPx >= k ? 99.0 : 1.0) : math.max(1.0, math.min(99.0, 100.0 * f_ncdf(math.log(fairPx / k) / sigLeft)))
+fairYes = f_fair(strike)
 fairNo = na(fairYes) ? na : 100.0 - fairYes
+
+// Expected profit in cents per contract when paying "ask"
+f_edge(fair, ask) => fair - ask - f_fee(ask)
+
+// Highest whole-cent price that still leaves the safety margin after the fee
+f_maxPrice(fair) =>
+    int best = na
+    if not na(fair)
+        for c = 1 to 99
+            if f_edge(fair, c) >= edgeMargin
+                best := c
+    best
+
+// Fractional Kelly bet size, capped, in whole contracts
+f_contracts(fair, ask) =>
+    cost = (ask + f_fee(ask)) / 100.0
+    kelly = cost < 1 ? (fair / 100.0 - cost) / (1.0 - cost) : 0.0
+    stake = bankroll * math.min(math.max(kelly, 0.0) * kellyFr, maxRisk / 100.0)
+    int(math.floor(stake / cost))
 
 // ---------------- 3) Pattern forecast (last bar only) ----------------
 ret = close / close[1] - 1
@@ -240,14 +271,18 @@ noAll  = noSetup and fcNo
 // ---------------- Scorecard ----------------
 // Grades past signals on this chart: the first signal in each 15m contract is "bought",
 // then checked against the settle price when the contract ends.
+// "Needs" = average fair value + fee at the moment of each signal. A high win rate means
+// nothing by itself: the rule only has an edge if it wins more often than it needs to.
 // Kalshi resolves ties as YES ("at least" the target): YES wins if settle >= strike, NO if settle < strike.
 type Score
     int   dir    = 0
     float k      = na
     int   wins   = 0
     int   losses = 0
+    float cost   = na   // fair value + fee of the open signal (cents)
+    float needSum = 0.0 // total cost of all graded signals
 
-f_score(Score s, bool newWin, float settle, bool up, bool dn, float k) =>
+f_score(Score s, bool newWin, float settle, bool up, bool dn, float k, float fairY) =>
     if newWin
         if s.dir != 0 and not na(settle) and not na(s.k)
             won = s.dir == 1 ? settle >= s.k : settle < s.k
@@ -255,30 +290,39 @@ f_score(Score s, bool newWin, float settle, bool up, bool dn, float k) =>
                 s.wins := s.wins + 1
             else
                 s.losses := s.losses + 1
+            s.needSum := s.needSum + s.cost
         s.dir := 0
-    if s.dir == 0 and (up or dn) and not na(k)
+    if s.dir == 0 and (up or dn) and not na(k) and not na(fairY)
         s.dir := up ? 1 : -1
         s.k := k
+        sideF = up ? fairY : 100.0 - fairY
+        s.cost := sideF + f_fee(sideF)
     s.dir
 
 newWin = tStart != tStart[1]
 settlePx = strikeMode == "Chart open" ? close[1] : nz(composite[1], close[1])
 scoreStrike = startPx + strikeAdj   // history always uses the automatic strike
+scoreFair = f_fair(scoreStrike)
 
 var Score scRules = Score.new()
 var Score scRoc   = Score.new()
 var Score scTrend = Score.new()
-f_score(scRules, newWin, settlePx, yesBase, noBase, scoreStrike)
-f_score(scRoc,   newWin, settlePx, yesBase and rocUp, noBase and rocDn, scoreStrike)
-f_score(scTrend, newWin, settlePx, bias == 1 and inWindow, bias == -1 and inWindow, scoreStrike)
+f_score(scRules, newWin, settlePx, yesBase, noBase, scoreStrike, scoreFair)
+f_score(scRoc,   newWin, settlePx, yesBase and rocUp, noBase and rocDn, scoreStrike, scoreFair)
+f_score(scTrend, newWin, settlePx, bias == 1 and inWindow, bias == -1 and inWindow, scoreStrike, scoreFair)
 
 f_scoreTxt(Score s) =>
     n = s.wins + s.losses
-    n == 0 ? "no signals yet" : str.tostring(s.wins * 100.0 / n, "#") + "% won of " + str.tostring(n) + (n < 50 ? " (small sample)" : "")
+    n == 0 ? "no signals yet" : str.tostring(s.wins * 100.0 / n, "#") + "% won, needs " + str.tostring(s.needSum / n, "#") + "% (" + str.tostring(n) + ")"
 
+// Gray = under 100 signals, green = beats what it needs even after allowing for luck (95%),
+// orange = ahead but could be luck, red = behind
 f_scoreCol(Score s) =>
     n = s.wins + s.losses
-    n < 50 ? color.gray : s.wins * 100.0 / n >= 60 ? color.lime : s.wins * 100.0 / n >= 52 ? color.orange : color.red
+    w = n > 0 ? s.wins * 1.0 / n : 0.0
+    need = n > 0 ? s.needSum / n / 100.0 : 1.0
+    err = n > 0 ? 1.96 * math.sqrt(w * (1.0 - w) / n) : 1.0
+    n < 100 ? color.gray : w - err > need ? color.lime : w > need ? color.orange : color.red
 
 // ---------------- Plots ----------------
 // 15m baseline drawn smooth: one point per 15m candle, joined by straight lines
@@ -304,17 +348,25 @@ plotshape(yesSetup and not yesSetup[1], "Up arrow", shape.arrowup, location.belo
 plotshape(noSetup and not noSetup[1], "Down arrow", shape.arrowdown, location.abovebar, dnArrCol, size = size.small)
 bgcolor(yesAll ? color.new(bullCol, 80) : noAll ? color.new(bearCol, 80) : na, title = "Live signal")
 
+// ---------------- Price check ----------------
+sideFair = yesAll ? fairYes : noAll ? fairNo : na
+sideAsk  = yesAll ? yesAsk : noAll ? noAsk : 0
+maxPx    = f_maxPrice(sideFair)
+sideEdge = sideAsk > 0 ? f_edge(sideFair, sideAsk) : na
+priceOk  = not na(sideEdge) and sideEdge >= edgeMargin
+
 // ---------------- Alerts ----------------
+// Alerts never use the typed price (it would be out of date). They give the most to pay.
 if barstate.isrealtime and barstate.isconfirmed
-    if yesAll
-        alert("K15: BUY YES/ABOVE " + syminfo.ticker + " | strike " + str.tostring(strike, format.mintick) +
+    if yesAll and not na(maxPx)
+        alert("K15: YES/ABOVE setup, pay at most " + str.tostring(maxPx) + "c | " + syminfo.ticker + " | strike " + str.tostring(strike, format.mintick) +
              " | " + str.tostring(probAbove, "#") + "% of matches above", alert.freq_once_per_bar_close)
-    if noAll
-        alert("K15: BUY NO/BELOW " + syminfo.ticker + " | strike " + str.tostring(strike, format.mintick) +
+    if noAll and not na(maxPx)
+        alert("K15: NO/BELOW setup, pay at most " + str.tostring(maxPx) + "c | " + syminfo.ticker + " | strike " + str.tostring(strike, format.mintick) +
              " | " + str.tostring(100 - probAbove, "#") + "% of matches below", alert.freq_once_per_bar_close)
 
 // ---------------- Checklist table ----------------
-var table tb = table.new(position.top_right, 2, 16, bgcolor = color.new(color.black, 15),
+var table tb = table.new(position.top_right, 2, 18, bgcolor = color.new(color.black, 15),
      frame_color = color.gray, frame_width = 1, border_width = 1)
 
 f_row(r, a, b, col) =>
@@ -334,12 +386,13 @@ if showTable and barstate.islast
     volTxt   = not hasVolume ? "no volume data ❌" : (volOk ? "rising" : "weak") + ck(volOk)
     winTxt   = "min " + str.tostring(math.floor(minsElapsed) + 1) + " of " + str.tostring(contractMin) + ck(inWindow)
 
-    verdict = yesAll ? "BUY YES / ABOVE" : noAll ? "BUY NO / BELOW" : "NO TRADE"
-    vCol    = yesAll ? bullCol : noAll ? bearCol : color.gray
-    // Max price = fair value of your side, minus Kalshi's fee, minus your safety margin
-    sideFair = yesAll ? fairYes : noAll ? fairNo : na
-    maxPx   = na(sideFair) ? na : sideFair - f_fee(sideFair) - edgeMargin
-    pxTxt   = na(maxPx) ? "-" : maxPx < 1 ? "no edge after fees - skip" : "pay at most " + str.tostring(math.floor(maxPx), "#") + "¢"
+    setup   = yesAll or noAll
+    sideTxt = yesAll ? "YES / ABOVE" : "NO / BELOW"
+    verdict = not setup ? "NO TRADE" : na(maxPx) ? "NO TRADE - no edge" : sideAsk == 0 ? sideTxt + " only if cheap" : priceOk ? "BUY " + sideTxt : "NO TRADE - too expensive"
+    vCol    = not setup or na(maxPx) or (sideAsk > 0 and not priceOk) ? color.gray : yesAll ? bullCol : bearCol
+    pxTxt   = na(maxPx) ? "-" : "pay at most " + str.tostring(maxPx) + "¢"
+    edgeTxt = not setup ? "-" : na(sideEdge) ? "type the Kalshi price" : (sideEdge > 0 ? "+" : "") + str.tostring(sideEdge, "#.#") + "¢ at typed " + str.tostring(sideAsk) + "¢"
+    betTxt  = bankroll == 0 ? "off" : not priceOk ? "0" : str.tostring(f_contracts(sideFair, sideAsk)) + " contracts"
     fairTxt = na(fairYes) ? "-" : "YES " + str.tostring(fairYes, "#") + "¢ / NO " + str.tostring(fairNo, "#") + "¢"
 
     f_row(0, "Time left", timeTxt, color.white)
@@ -356,11 +409,13 @@ if showTable and barstate.islast
     f_row(8, "VERDICT", verdict, vCol)
     f_row(9, "Kalshi price", pxTxt, vCol)
     f_row(10, "Fair value", fairTxt, color.white)
+    f_row(11, "Edge after fee", edgeTxt, vCol)
+    f_row(12, "Bet size", betTxt, vCol)
     if timeframe.in_seconds() != 60
-        f_row(11, "⚠ Chart", "switch to 1 minute", color.orange)
+        f_row(13, "⚠ Chart", "switch to 1 minute", color.orange)
     else
-        f_row(11, "", "", color.white)
-    f_row(12, "SCORECARD", "past signals on this chart", color.silver)
-    f_row(13, "Checks 1,2,4,5", f_scoreTxt(scRules), f_scoreCol(scRules))
-    f_row(14, "+ ROC reset", f_scoreTxt(scRoc), f_scoreCol(scRoc))
-    f_row(15, "Trend only", f_scoreTxt(scTrend), f_scoreCol(scTrend))
+        f_row(13, "", "", color.white)
+    f_row(14, "SCORECARD", "past signals on this chart", color.silver)
+    f_row(15, "Checks 1,2,4,5", f_scoreTxt(scRules), f_scoreCol(scRules))
+    f_row(16, "+ ROC reset", f_scoreTxt(scRoc), f_scoreCol(scRoc))
+    f_row(17, "Trend only", f_scoreTxt(scTrend), f_scoreCol(scTrend))

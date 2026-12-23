@@ -16,9 +16,14 @@ The forecast length is set automatically to the **bars left until the contract e
 ## Checklist table (top right)
 - **Time left / Strike**: strike defaults to the price at the start of the 15-minute window.
   Type Kalshi's strike into the settings if your contract uses a different one.
-- **VERDICT**: `BUY YES / ABOVE`, `BUY NO / BELOW` or `NO TRADE`. All five checks must agree.
-- **Kalshi price**: the most you should pay. This is the share of matches that agree, minus a safety margin.
-  It's a rough estimate, not a real probability.
+- **VERDICT**: all five checks must agree **and** the price must be cheap enough.
+  `BUY` only appears after you type Kalshi's live price into the settings.
+  Without it you see `only if cheap` and the most you should pay.
+- **Fair value**: chance of finishing above/below the strike, from recent volatility and time left.
+- **Kalshi price**: the most to pay, after the fee and your safety margin.
+- **Edge after fee**: estimated profit per contract at the price you typed. Retype it for every contract.
+- **Bet size**: quarter Kelly, capped at 1% of the bankroll you enter. Off by default.
+- **SCORECARD**: `won` vs `needs`. "Needs" is fair value plus fee. Green only if the rule beats that by more than luck.
 
 On the chart:
 - Blue/red step line + grey band = 15m baseline and chop zone
@@ -38,6 +43,26 @@ Use it on **COINBASE:BTCUSD** (or ETHUSD) on the **1-minute** chart.
 
 Alerts: **Create alert → Condition: Kalshi 15m Confluence → "Any alert() function call"**.
 
+## Backtest: the checks alone have no edge
+`backtest.py` ran the rules on one year of Binance BTCUSDT 1-minute bars (Dec 2025 - Nov 2026).
+
+| Rule | Contracts | Won | Fair value | Edge before fee | After fee |
+|---|---|---|---|---|---|
+| Trend only | 33,135 | 48.7% | 49.9% | -1.2 pts | -3.2 pts |
+| Checks 1, 2, 4, 5 | 16,064 | 62.6% | 64.1% | -1.4 pts | -3.3 pts |
+| All 5 checks | 12,658 | 69.3% | 71.0% | -1.7 pts | -3.4 pts |
+
+Winning 69% sounds great, but by then the fair price is already about 71 cents.
+The fair value itself was well calibrated (within about 2 points in every price range),
+so the only possible edge is **paying clearly less than fair value**. That is not proven:
+this data has no real Kalshi prices, and strike/settlement are approximated from one exchange.
+
+Run it: download BTCUSDT 1m monthly zips from data.binance.vision, then
+`python3 backtest.py FOLDER` (needs numpy and pandas).
+
 ## Honest caveats
-- Short-term crypto direction is close to random. Paper trade at least 50 contracts first.
+- This uses quantitative ("quant") math, not quantum computing. TradingView can't run quantum hardware.
+- If the bot says Kalshi is far off fair value, the bot may be the one that's wrong.
+- Short-term crypto direction is close to random. Paper trade several hundred contracts first,
+  writing down the price you would have paid.
 - The forecast is a pattern match, not a prediction.
