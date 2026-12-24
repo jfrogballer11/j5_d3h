@@ -87,6 +87,26 @@ one contract is available at the quoted price.
 **No proven edge.** Kalshi's own price predicted results about as well as the bot's fair value, or slightly better.
 Kalshi moves older contracts to a separate archive after roughly 7 weeks, which `history` does not read.
 
+## Limit orders: better than paying the asking price, but not proven
+`limit_orders.py` simulates orders that wait at the best buying price instead of paying the asking price.
+Kalshi's API lists no maker fee for this series. Run `history` first, then:
+`python3 limit_orders.py fetch` and `python3 limit_orders.py report`.
+
+Same 4,273 BTC contracts. "Sure fill" counts only trades at a worse price than ours. "Best case" assumes
+we were first in the queue. The truth is in between. Profit is in cents per filled contract (95% range).
+
+| Strategy | Sure fill | Best case |
+|---|---|---|
+| 5 checks, order waits 1 min | 0.0 (-2.2 to +2.1) | +1.1 (-1.0 to +3.3) |
+| 5 checks, order waits 3 min | +0.4 (-1.8 to +2.6) | +1.1 (-1.0 to +3.3) |
+| Bid when 3c+ below fair value | +0.6 (-0.9 to +2.0) | +1.9 (+0.5 to +3.4) |
+| **Bid when 5c+ below fair value** | **+1.6 (-0.1 to +3.3)** | **+2.7 (+1.0 to +4.4)** |
+| Always bid the favourite | -1.1 (-2.6 to +0.3) | +0.1 (-1.3 to +1.6) |
+| Always bid the underdog | -0.4 (-1.9 to +1.0) | +0.6 (-0.9 to +2.0) |
+
+The 5c rule is the first promising result, not proof: its cautious range still includes zero, and it is
+the best of six strategies tried, so some of it is probably luck. It needs to repeat on new data.
+
 ## Honest caveats
 - This uses quantitative ("quant") math, not quantum computing. TradingView can't run quantum hardware.
 - If the bot says Kalshi is far off fair value, the bot may be the one that's wrong.

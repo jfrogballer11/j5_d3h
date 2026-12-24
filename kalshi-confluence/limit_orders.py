@@ -90,7 +90,7 @@ def bid(g, side):
     return 1 - g["no_ask"] if side == 1 else 1 - g["yes_ask"]
 
 
-def simulate(g, side_at, price_at, hold, sure, delay=0):
+def simulate(g, side_at, price_at, hold, sure):
     """side_at/price_at: [contract, minute] order wanted at the end of that minute (side 0 = none).
     Each order rests for `hold` minutes, then the current one replaces it. First fill ends the contract."""
     n = len(g["yes"])
@@ -104,14 +104,14 @@ def simulate(g, side_at, price_at, hold, sure, delay=0):
             want &= (price_at[:, m] >= 0.01) & (price_at[:, m] <= 0.99)
             gone = (o_side != 0) & (o_end <= m)
             o_side[gone] = 0
-            o_side[want], o_px[want], o_end[want] = side_at[want, m], price_at[want, m], m + delay + hold
+            o_side[want], o_px[want], o_end[want] = side_at[want, m], price_at[want, m], m + hold
             placed |= want
         else:
             o_side[(o_side != 0) & (o_end <= m)] = 0
         # 2) trades during minute m+1
         lo = np.where(o_side == 1, g["low"][:, m + 1], 1 - g["high"][:, m + 1])   # price of our side
         hit = (lo < o_px - 1e-9) if sure else (lo <= o_px + 1e-9)
-        hit &= (o_side != 0) & (side == 0) & (o_end - hold <= m)
+        hit &= (o_side != 0) & (side == 0)
         side[hit], px[hit] = o_side[hit], o_px[hit]
         o_side[hit] = 0
     return side, px, placed
@@ -134,6 +134,13 @@ def strategies(g):
     return out
 
 
+def one_minute_late(g, side_at):
+    """Same decisions acted on a minute later, joining the best bid at THAT moment."""
+    s = np.zeros_like(side_at)
+    s[:, 2:] = side_at[:, 1:-1]
+    return s, np.where(s == 1, bid(g, 1), np.where(s == -1, bid(g, -1), np.nan))
+
+
 def stats(side, px, yes, keep):
     k = keep & (side != 0)
     won = np.where(side == 1, yes, 1 - yes)[k]
@@ -147,7 +154,7 @@ def report(coin):
     every = np.ones(n, bool)
     print(f"{coin}: {n} contracts. Profit in cents per filled contract, no maker fee.\n")
     print(f"{'':28s}{'':10s}{'fills':>6s}{'filled':>8s}{'won':>6s}{'paid':>6s}{'profit':>8s}"
-          f"{'95% range':>16s}{'first 2/3':>11s}{'last 1/3':>10s}{'1 min late':>12s}")
+          f"{'95% range':>16s}{'first 2/3':>11s}{'last 1/3':>10s}{'1 min late (range)':>24s}")
     for name, (sd, pr, hold) in strategies(g).items():
         for lab, sure in (("sure fill", True), ("best case", False)):
             side, px, placed = simulate(g, sd, pr, hold, sure)
@@ -157,11 +164,12 @@ def report(coin):
                 continue
             e = 1.96 * p.std(ddof=1) / len(p) ** 0.5
             a, b = (stats(side, px, g["yes"], x)[1].mean() for x in (~late, late))
-            ls, lp, _ = simulate(g, sd, pr, hold, sure, delay=1)
-            c = stats(ls, lp, g["yes"], every)[1].mean()
+            ls, lp, _ = simulate(g, *one_minute_late(g, sd), hold, sure)
+            q = stats(ls, lp, g["yes"], every)[1]
+            c, ce = q.mean(), 1.96 * q.std(ddof=1) / len(q) ** 0.5
             print(f"{name if sure else '':28s}{lab:10s}{len(p):6d}{len(p) / placed.sum():8.0%}{won.mean():6.0%}"
                   f"{100 * px[side != 0].mean():5.0f}c{p.mean():+7.1f}c{f'{p.mean() - e:+.1f} to {p.mean() + e:+.1f}':>16s}"
-                  f"{a:+10.1f}c{b:+9.1f}c{c:+11.1f}c")
+                  f"{a:+10.1f}c{b:+9.1f}c{f'{c:+.1f}c ({c - ce:+.1f} to {c + ce:+.1f})':>24s}")
     print("\nWhat happens to 5-check orders that wait 3 minutes (sure fill)")
     sd, pr, hold = strategies(g)["5 checks: wait 3 min"]
     side, px, placed = simulate(g, sd, pr, hold, True)
