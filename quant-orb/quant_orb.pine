@@ -4,9 +4,9 @@
 //   1. Range   - high/low of 9:30-9:45 New York time (yellow lines)
 //   2. Signal  - a candle CLOSES outside the range (painted gold); entry at the next candle's open
 //   3. Stop    - other side of the range; Target 1.25R; stop moves to entry after +1R
-//   4. Filters - momentum, ATR regime and relative volume, to skip weak breakouts
+//   4. Filters - momentum and ATR regime, to skip weak breakouts (relative volume is optional)
 //   5. Exit    - anything still open is closed before the session ends
-// Works on S&P 500 (MES1!, ES1!, SPY) and Nasdaq (MNQ1!, NQ1!): it reads each market's point value.
+// Set up for Nasdaq: MNQ1! on the 15-minute chart. It runs on other markets, but it lost money on the S&P 500 in testing.
 // This is a strategy(), so the Strategy Report tab shows its past results. Use a 15-minute chart (or lower).
 strategy("Quant ORB", shorttitle = "QORB", overlay = true, initial_capital = 100000,
      commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1,
@@ -36,7 +36,7 @@ momMult = input.float(1.0, "x normal move", minval = 0, step = 0.1, inline = "mo
 momDays = input.int(14, "Days in the normal-move average", minval = 5, maxval = 60, group = grpF)
 useAtr  = input.bool(true, "ATR regime", inline = "atr", group = grpF)
 atrMin  = input.float(0.8, "min x normal", minval = 0, step = 0.05, inline = "atr", group = grpF, tooltip = "Yesterday's daily ATR(14) divided by its 50-day average. Skips unusually quiet markets.")
-useRvol = input.bool(true, "Relative volume", inline = "rv", group = grpF)
+useRvol = input.bool(false, "Relative volume", inline = "rv", group = grpF)
 rvolMin = input.float(1.0, "min x normal", minval = 0, step = 0.05, inline = "rv", group = grpF, tooltip = "Breakout candle's volume divided by the average volume at the same time of day.")
 rvolDays = input.int(20, "Days in the volume average", minval = 5, maxval = 60, group = grpF)
 

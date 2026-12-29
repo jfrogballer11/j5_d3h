@@ -1,7 +1,7 @@
-# Quant ORB (TradingView strategy)
+# Quant ORB for Nasdaq (TradingView strategy)
 
 An opening range breakout script, rebuilt from the @tradex_labs TikTok video that shows
-"TradeX QuantORB" on Micro Nasdaq futures. It also works on the S&P 500. The creator's code isn't public, so this is a rebuild from
+"TradeX QuantORB" on Micro Nasdaq futures. It is set up for Nasdaq (MNQ1!); it lost money on the S&P 500 in testing. The creator's code isn't public, so this is a rebuild from
 what is said and shown on screen, not a copy.
 
 ## Rules
@@ -19,7 +19,7 @@ what is said and shown on screen, not a copy.
 | End of day | Open trades closed at 4:45 pm | "EOD Close" shown; time read off the chart |
 | Second trade | One trade each way per day | One such day shown |
 | Second trade's stop | Far end of its signal candle | **My guess** |
-| ATR and relative volume filters | At least 0.8x and 1.0x normal | Filters are named in the video; **formulas and numbers are my guess** |
+| ATR and relative volume filters | ATR on, at least 0.8x normal. Volume off (it hurt Nasdaq results), 1.0x if turned on | Filters are named in the video; **formulas and numbers are my guess** |
 | Momentum filter | Breakout must be outside the normal move for that time of day (14-day average) | Second video shows a momentum filter and the SSRN paper behind it; **this version is built from the paper's idea, not the creator's formula** |
 | No new trades after | 3:30 pm | **My guess** |
 
@@ -30,8 +30,7 @@ what is said and shown on screen, not a copy.
 
 ## Install
 Do this once in a browser at tradingview.com (the phone app can't edit Pine scripts):
-1. Open **MES1!** (Micro S&P 500) on the **15-minute** chart, with extended hours (ETH) on.
-   For Nasdaq use **MNQ1!**.
+1. Open **MNQ1!** (Micro Nasdaq) on the **15-minute** chart, with extended hours (ETH) on.
 2. Open **Pine Editor**, delete what's there, and paste in `quant_orb.pine`.
 3. Click **Save**, then **Add to chart**. It's then under **My scripts** in the phone app.
 4. Open **Strategy Report** to see past results.
@@ -40,6 +39,24 @@ Alerts: **Create alert -> Condition: Quant ORB**, and keep **alert() function ca
 
 For other markets, set commission in the script's **Properties** tab. The default, $0.62 per contract per
 side plus 1 tick of slippage, is a guess for micro futures; put in what your broker charges.
+
+## Nasdaq results (current default: momentum + ATR filters)
+$1,500 risk per trade on $100,000.
+
+| Test | Trades | Win rate | Net | Worst drop |
+|---|---|---|---|---|
+| 2005-2012, index prices | 1,341 | 45% | -$11,012 | $55,904 |
+| 2013 - May 2020, index prices | 970 | 50% | +$79,346 | $16,827 |
+| Feb 2024 - Dec 2026, QQQ hourly, 9:30-10:30 range, no fees | 262 | 58% | +$21,054 | $7,175 |
+| Oct 19 - Dec 29, 2026, MNQ, fees included (ATR filter had no data yet) | 38 | 53% | +$4,717 | $5,239 |
+
+- Every year from 2011 to 2020 was positive, and so were 2024, 2025 and 2026. 2005-2010 lost money overall.
+- Nothing tested here covers June 2020 to January 2024.
+- Turning the volume filter off was decided from the 2005-2020 results above, so those rows flatter it slightly.
+- The longest losing streak was 16 trades in a row.
+- One MNQ contract recently risked about $390 on a typical day and up to $1,390.
+- The index tests use today's fees scaled to the old prices. They ran in a backtester that matched the script in a Pine emulator,
+  not on TradingView.
 
 ## S&P 500
 | Symbol | Point value | Notes |
@@ -69,19 +86,19 @@ position cap based on a fixed $100,000. Fees and slippage are today's micro-futu
 | No filters | 5,347 | 43% | -$191,206 | -$71,873 | -$119,333 |
 | Volume + ATR (old default) | 3,492 | 43% | -$170,489 | -$107,090 | -$63,399 |
 | Momentum only | 2,684 | 46% | -$70,749 | -$33,020 | -$37,730 |
-| Momentum + volume + ATR (default now) | 1,844 | 46% | -$32,056 | -$13,159 | -$18,897 |
+| Momentum + volume + ATR (second-video version) | 1,844 | 46% | -$32,056 | -$13,159 | -$18,897 |
 | Momentum only, longs only | 1,338 | 50% | +$31,917 | +$19,084 | +$12,833 |
 
 | Nasdaq | Trades | Win rate | Net | 2005-2012 | 2013-2020 |
 |---|---|---|---|---|---|
 | Volume + ATR (old default) | 3,437 | 43% | -$63,591 | -$66,108 | +$2,517 |
 | Momentum only | 2,598 | 47% | +$54,509 | -$25,609 | +$80,118 |
-| Momentum + volume + ATR (default now) | 1,836 | 47% | +$10,170 | -$32,785 | +$42,955 |
+| Momentum + volume + ATR (second-video version) | 1,836 | 47% | +$10,170 | -$32,785 | +$42,955 |
 
 - Losses are larger than $100,000 because the test keeps trading at full size; a real account would have stopped.
 - With fixed, unscaled fees the results are worse: every version tested lost the whole account.
 - The profitable rows are not strong enough to rule out luck, and longs-only was one of ten versions tried in a market that mostly rose.
-- The other results in this file were run before the momentum filter was added.
+- The other S&P results in this file were run before the momentum filter was added.
 
 ### Longer S&P test (approximate)
 SPY, hourly candles, Feb 2024 - Dec 2026, $100,000 account, $1,500 risk, size cap 4x, **no commission**.
