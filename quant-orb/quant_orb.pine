@@ -6,6 +6,7 @@
 //   3. Stop    - other side of the range; Target 1.25R; stop moves to entry after +1R
 //   4. Filters - ATR regime + relative volume, to skip weak breakouts
 //   5. Exit    - anything still open is closed before the session ends
+// Works on S&P 500 (MES1!, ES1!, SPY) and Nasdaq (MNQ1!, NQ1!): it reads each market's point value.
 // This is a strategy(), so the Strategy Report tab shows its past results. Use a 15-minute chart (or lower).
 strategy("Quant ORB", shorttitle = "QORB", overlay = true, initial_capital = 100000,
      commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1,
@@ -38,6 +39,7 @@ rvolDays = input.int(20, "Days in the volume average", minval = 5, maxval = 60, 
 
 grpP = "4) Position size"
 riskUsd = input.float(1500, "Risk per trade ($)", minval = 1, group = grpP)
+maxLev  = input.float(10, "Max position value (x account)", minval = 0.1, step = 1, group = grpP, tooltip = "Caps the contract count when the stop is very tight, so the order isn't rejected for lack of margin. Use 10 for futures, 1 to 4 for shares such as SPY.")
 
 grpD = "Display"
 showON    = input.bool(true, "Overnight high/low lines", group = grpD)
@@ -163,7 +165,9 @@ stopS = revTight and longDone ? high : rLo + rangeW * stopPct / 100
 sigStop = rawLong ? stopL : rawShort ? stopS : na
 sigRisk = math.abs(close - sigStop)
 lot = nz(syminfo.mincontract, 1) > 0 ? nz(syminfo.mincontract, 1) : 1
-sigQty = sigRisk > 0 ? math.floor(riskUsd / (sigRisk * syminfo.pointvalue) / lot + 0.000001) * lot : 0.0
+riskQty = sigRisk > 0 ? riskUsd / (sigRisk * syminfo.pointvalue) : 0.0
+capQty  = strategy.equity * maxLev / (close * syminfo.pointvalue)
+sigQty  = math.floor(math.min(riskQty, capQty) / lot + 0.000001) * lot
 goLong  = rawLong and filtersOk and sigQty > 0
 goShort = rawShort and filtersOk and sigQty > 0
 
