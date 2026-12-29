@@ -45,16 +45,15 @@ Both follow the same price, so the signals are nearly identical. NQ is 10 times 
 
 Oct 19 - Dec 29, 2026, 15-minute chart, momentum filter (ATR filter had too little history):
 
-| Market and settings | Account | Trades | Net | Worst drop |
-|---|---|---|---|---|
-| MNQ, $1,500 risk (default) | $100,000 | 38 | +$4,684 | $5,239 |
-| NQ, $1,500 risk (default) | $100,000 | 0 | $0 | $0 |
-| NQ, $1,500 risk, "Trade 1 contract anyway" | $100,000 | 39 | +$32,442 | $16,747 |
-| NQ, $15,000 risk, $2.25 commission | $1,000,000 | 38 | +$29,810 | $50,461 |
+| Market and settings | Account | Trades | Win rate | Net | Worst drop | Worst trade |
+|---|---|---|---|---|---|---|
+| MNQ (micro), default settings, $0.62 commission | $100,000 | 39 | 54% | +$5,314 | $5,239 | -$1,530 |
+| NQ (mini), default settings, $2.25 commission | $100,000 | 39 | 54% | +$32,315 | $16,778 | -$6,370 |
 
-- On NQ, one contract risked about $3,900 on a typical day, so the default $1,500 skips every trade. The info table shows what
-  one contract risks today.
-- "Trade 1 contract anyway" (Position size settings) risks more than your limit. Its biggest loss here was $6,366 on one trade.
+- Default: if one contract risks more than "Risk per trade", the script still trades one. On NQ that is nearly every trade
+  (one contract risked about $3,900 on a typical day). Choose "Skip the trade" to keep the limit strict; NQ then took no trades at $1,500.
+- The info table and alerts show how many micros or minis fit the risk limit, on either chart.
+- Results elsewhere in this file used "Skip the trade".
 - On NQ, set commission in the Properties tab to what your broker charges.
 
 ## Timeframes

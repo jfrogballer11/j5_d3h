@@ -45,7 +45,7 @@ grpP = "4) Position size"
 riskUsd = input.float(1500, "Risk per trade ($)", minval = 1, group = grpP)
 maxLev  = input.float(10, "Max position value (x account)", minval = 0.1, step = 1, group = grpP, tooltip = "Caps the contract count when the stop is very tight, so the order isn't rejected for lack of margin. Use 10 for futures, 1 to 4 for shares such as SPY.")
 
-oneMin  = input.string("Skip the trade", "If 1 contract risks more than that", options = ["Skip the trade", "Trade 1 contract anyway"], group = grpP, tooltip = "Matters most on NQ, where 1 contract is 10 times the size of 1 MNQ. Trading 1 anyway means risking MORE than the amount above.")
+oneMin  = input.string("Trade 1 contract anyway", "If 1 contract risks more than that", options = ["Skip the trade", "Trade 1 contract anyway"], group = grpP, tooltip = "Matters most on NQ, where 1 contract is 10 times the size of 1 MNQ. Trading 1 anyway means risking MORE than the amount above.")
 
 grpD = "Display"
 showON    = input.bool(true, "Overnight high/low lines", group = grpD)
@@ -250,6 +250,11 @@ riskQty = sigRisk > 0 ? riskUsd / (sigRisk * syminfo.pointvalue) : 0.0
 capQty  = strategy.equity * maxLev / (close * syminfo.pointvalue)
 baseQty = math.floor(math.min(riskQty, capQty) / lot + 0.000001) * lot
 sigQty  = baseQty < lot and oneMin == "Trade 1 contract anyway" and sigRisk > 0 and capQty >= lot ? lot : baseQty
+// How many micros (MNQ, $2 a point) and minis (NQ, $20 a point) fit the risk limit, on either chart
+isNas = syminfo.root == "NQ" or syminfo.root == "MNQ"
+f_sizes(float dist) =>
+    dist > 0 ? str.tostring(math.floor(riskUsd / (dist * 2) + 0.000001)) + " micro or " + str.tostring(math.floor(riskUsd / (dist * 20) + 0.000001)) + " mini" : "-"
+
 goLong  = rawLong and filtersOk and momLong and sigQty > 0
 goShort = rawShort and filtersOk and momShort and sigQty > 0
 
@@ -343,7 +348,8 @@ if goLong or goShort
         targetLab := f_tag(bar_index + 1, tTarget, f_px("Target", tTarget))
     alert("QORB " + (goLong ? "LONG " : "SHORT ") + syminfo.ticker + " x" + str.tostring(sigQty) + " | entry ~" +
          str.tostring(tEntry, format.mintick) + " | stop " + str.tostring(tStop, format.mintick) +
-         " | target " + str.tostring(tTarget, format.mintick), alert.freq_once_per_bar_close)
+         " | target " + str.tostring(tTarget, format.mintick) +
+         (isNas ? " | fits your risk: " + f_sizes(sigRisk) : ""), alert.freq_once_per_bar_close)
 
 // Close before the session ends. Also catches early-close days and charts that stop at 4 pm.
 if not flat and (closeMin >= flatMin or openMin < 570 or session.islastbar or tBar < rBar)
@@ -355,7 +361,7 @@ plotshape(showSkip and rawLong and not goLong, "Filtered long", shape.xcross, lo
 plotshape(showSkip and rawShort and not goShort, "Filtered short", shape.xcross, location.belowbar, color.gray, size = size.tiny)
 
 // ---------------- Info table ----------------
-var table tb = table.new(position.top_right, 2, 11, bgcolor = color.new(#131722, 10), border_width = 1)
+var table tb = table.new(position.top_right, 2, 12, bgcolor = color.new(#131722, 10), border_width = 1)
 f_row(int r, string a, string b, color c) =>
     table.cell(tb, 0, r, a, text_color = color.silver, text_size = size.small, text_halign = text.align_left)
     table.cell(tb, 1, r, b, text_color = c, text_size = size.small, text_halign = text.align_left)
@@ -373,5 +379,7 @@ if showTable and barstate.islast
     f_row(8, "Momentum", momTxt + (not useMom ? " (off)" : ""), momTxt == "normal" ? color.orange : color.lime)
     oneRisk = rangeW * stopPct / 100 * syminfo.pointvalue
     f_row(10, "1 contract risks about", na(oneRisk) ? "-" : "$" + str.tostring(oneRisk, "#"), not na(oneRisk) and oneRisk > riskUsd ? color.orange : color.white)
+    if isNas
+        f_row(11, "Fits your risk", na(rangeW) ? "-" : f_sizes(tDir != 0 ? math.abs(tEntry - tInitStop) : rangeW * stopPct / 100), color.white)
     f_row(9, "Signals from", own ? "this chart" : "15-minute candles", color.white)
     f_row(7, "Risk / trade", "$" + str.tostring(riskUsd), color.white)
