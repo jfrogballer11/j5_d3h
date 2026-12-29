@@ -12,7 +12,7 @@ what is said and shown on screen, not a copy.
 | Signal | A candle **closes** outside the range and is painted gold | Said and shown |
 | Entry | Open of the next candle | Shown |
 | Stop | Other side of the range | Shown |
-| Target | 1.25R (1.25 x the distance to the stop) | Worked out from the prices on screen |
+| Target | 1.25R (1.25 x the distance to the stop) | Worked out from the first video. The second video's trades work out to 1.0R; change "Target (R)" to match it |
 | Breakeven | Stop moves to entry after about +1R | Stop move shown; 1R fits every trade shown, exact value not visible |
 | Size | About $1,500 risk per trade on $100,000 | Worked out from the contract counts |
 | Size cap | Position value at most 10x the account | Added here, so tight stops don't get orders rejected |
@@ -20,6 +20,7 @@ what is said and shown on screen, not a copy.
 | Second trade | One trade each way per day | One such day shown |
 | Second trade's stop | Far end of its signal candle | **My guess** |
 | ATR and relative volume filters | At least 0.8x and 1.0x normal | Filters are named in the video; **formulas and numbers are my guess** |
+| Momentum filter | Breakout must be outside the normal move for that time of day (14-day average) | Second video shows a momentum filter and the SSRN paper behind it; **this version is built from the paper's idea, not the creator's formula** |
 | No new trades after | 3:30 pm | **My guess** |
 
 ## On the chart
@@ -58,6 +59,29 @@ Results in a Pine emulator (not TradingView), Oct 19 - Dec 29, 2026, $100,000 ac
 
 "On" means the volume filter only: there was too little history for the ATR filter to switch on.
 These samples are too small to prove anything either way.
+
+### 15-year test, exact 9:30-9:45 rules
+S&P 500 and Nasdaq index prices (Oanda, 15-minute candles built from 1-minute data), Jan 2005 - May 2020. $1,500 risk per trade,
+position cap based on a fixed $100,000. Fees and slippage are today's micro-futures costs, scaled to the index price at the time.
+
+| S&P 500 | Trades | Win rate | Net | 2005-2012 | 2013-2020 |
+|---|---|---|---|---|---|
+| No filters | 5,347 | 43% | -$191,206 | -$71,873 | -$119,333 |
+| Volume + ATR (old default) | 3,492 | 43% | -$170,489 | -$107,090 | -$63,399 |
+| Momentum only | 2,684 | 46% | -$70,749 | -$33,020 | -$37,730 |
+| Momentum + volume + ATR (default now) | 1,844 | 46% | -$32,056 | -$13,159 | -$18,897 |
+| Momentum only, longs only | 1,338 | 50% | +$31,917 | +$19,084 | +$12,833 |
+
+| Nasdaq | Trades | Win rate | Net | 2005-2012 | 2013-2020 |
+|---|---|---|---|---|---|
+| Volume + ATR (old default) | 3,437 | 43% | -$63,591 | -$66,108 | +$2,517 |
+| Momentum only | 2,598 | 47% | +$54,509 | -$25,609 | +$80,118 |
+| Momentum + volume + ATR (default now) | 1,836 | 47% | +$10,170 | -$32,785 | +$42,955 |
+
+- Losses are larger than $100,000 because the test keeps trading at full size; a real account would have stopped.
+- With fixed, unscaled fees the results are worse: every version tested lost the whole account.
+- The profitable rows are not strong enough to rule out luck, and longs-only was one of ten versions tried in a market that mostly rose.
+- The other results in this file were run before the momentum filter was added.
 
 ### Longer S&P test (approximate)
 SPY, hourly candles, Feb 2024 - Dec 2026, $100,000 account, $1,500 risk, size cap 4x, **no commission**.

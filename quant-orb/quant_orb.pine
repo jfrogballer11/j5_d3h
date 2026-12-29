@@ -4,7 +4,7 @@
 //   1. Range   - high/low of 9:30-9:45 New York time (yellow lines)
 //   2. Signal  - a candle CLOSES outside the range (painted gold); entry at the next candle's open
 //   3. Stop    - other side of the range; Target 1.25R; stop moves to entry after +1R
-//   4. Filters - ATR regime + relative volume, to skip weak breakouts
+//   4. Filters - momentum, ATR regime and relative volume, to skip weak breakouts
 //   5. Exit    - anything still open is closed before the session ends
 // Works on S&P 500 (MES1!, ES1!, SPY) and Nasdaq (MNQ1!, NQ1!): it reads each market's point value.
 // This is a strategy(), so the Strategy Report tab shows its past results. Use a 15-minute chart (or lower).
@@ -31,6 +31,9 @@ cutoffStr = input.string("15:30", "No new trades after", options = ["11:00", "12
 flatStr   = input.string("16:45", "Close open trades at", options = ["15:45", "16:00", "16:15", "16:30", "16:45"], group = grpT)
 
 grpF = "3) Filters"
+useMom  = input.bool(true, "Momentum", inline = "mo", group = grpF)
+momMult = input.float(1.0, "x normal move", minval = 0, step = 0.1, inline = "mo", group = grpF, tooltip = "The breakout must also be further from the day's open (or yesterday's close, if further) than the market usually is at that time of day. Idea from the SSRN paper 'Beat the Market' (Zarattini, Aziz, Barbon), shown in the second video.")
+momDays = input.int(14, "Days in the normal-move average", minval = 5, maxval = 60, group = grpF)
 useAtr  = input.bool(true, "ATR regime", inline = "atr", group = grpF)
 atrMin  = input.float(0.8, "min x normal", minval = 0, step = 0.05, inline = "atr", group = grpF, tooltip = "Yesterday's daily ATR(14) divided by its 50-day average. Skips unusually quiet markets.")
 useRvol = input.bool(true, "Relative volume", inline = "rv", group = grpF)
@@ -146,6 +149,36 @@ if not na(volume) and volume > 0
     if array.size(s.v) > rvolDays
         array.shift(s.v)
 
+// Momentum: is price outside the normal range of movement for this time of day?
+var int   rthDay = na
+var float dayOpen = na
+var float rthClose = na
+var float prevClose = na
+var moves = map.new<int, Slot>()
+float momUp = na
+float momDn = na
+isRth = openMin >= 570 and openMin < 960
+if isRth and (na(rthDay) or dayofmonth(time, tz) != rthDay)
+    rthDay := dayofmonth(time, tz)
+    prevClose := rthClose
+    dayOpen := open
+if isRth
+    rthClose := close
+if openMin >= 570 and openMin < 1005 and dayofmonth(time, tz) == rthDay
+    Slot q = map.get(moves, openMin)
+    if na(q)
+        q := Slot.new(array.new<float>())
+        map.put(moves, openMin, q)
+    if array.size(q.v) >= momDays
+        normal = array.avg(q.v) * momMult
+        momUp := math.max(dayOpen, nz(prevClose, dayOpen)) * (1 + normal)
+        momDn := math.min(dayOpen, nz(prevClose, dayOpen)) * (1 - normal)
+    array.push(q.v, math.abs(close / dayOpen - 1))
+    if array.size(q.v) > momDays
+        array.shift(q.v)
+momLong  = not useMom or na(momUp) or close > momUp
+momShort = not useMom or na(momDn) or close < momDn
+
 // With no data yet (start of the chart, or a symbol without volume) a filter does not block
 atrOk  = not useAtr or na(atrRegime) or atrRegime >= atrMin
 rvolOk = not useRvol or na(rvol) or rvol >= rvolMin
@@ -168,8 +201,8 @@ lot = nz(syminfo.mincontract, 1) > 0 ? nz(syminfo.mincontract, 1) : 1
 riskQty = sigRisk > 0 ? riskUsd / (sigRisk * syminfo.pointvalue) : 0.0
 capQty  = strategy.equity * maxLev / (close * syminfo.pointvalue)
 sigQty  = math.floor(math.min(riskQty, capQty) / lot + 0.000001) * lot
-goLong  = rawLong and filtersOk and sigQty > 0
-goShort = rawShort and filtersOk and sigQty > 0
+goLong  = rawLong and filtersOk and momLong and sigQty > 0
+goShort = rawShort and filtersOk and momShort and sigQty > 0
 
 // ---------------- Trade management ----------------
 var int   tDir = 0          // direction of the trade being managed, 0 = none
@@ -270,7 +303,7 @@ plotshape(showSkip and rawLong and not goLong, "Filtered long", shape.xcross, lo
 plotshape(showSkip and rawShort and not goShort, "Filtered short", shape.xcross, location.belowbar, color.gray, size = size.tiny)
 
 // ---------------- Info table ----------------
-var table tb = table.new(position.top_right, 2, 8, bgcolor = color.new(#131722, 10), border_width = 1)
+var table tb = table.new(position.top_right, 2, 9, bgcolor = color.new(#131722, 10), border_width = 1)
 f_row(int r, string a, string b, color c) =>
     table.cell(tb, 0, r, a, text_color = color.silver, text_size = size.small, text_halign = text.align_left)
     table.cell(tb, 1, r, b, text_color = c, text_size = size.small, text_halign = text.align_left)
@@ -284,4 +317,6 @@ if showTable and barstate.islast
     f_row(4, "Rel. volume", (na(rvol) ? "no data" : str.tostring(rvol, "0.00") + "x") + (not useRvol ? " (off)" : ""), rvolOk ? color.lime : color.orange)
     f_row(5, "Stop", tDir == 0 ? "-" : str.tostring(tStop, format.mintick) + (tBE ? " (breakeven)" : ""), color.white)
     f_row(6, "Target", tDir == 0 ? "-" : str.tostring(tTarget, format.mintick), color.white)
+    momTxt = na(momUp) ? "no data" : close > momUp ? "strong up" : close < momDn ? "strong down" : "normal"
+    f_row(8, "Momentum", momTxt + (not useMom ? " (off)" : ""), momTxt == "normal" ? color.orange : color.lime)
     f_row(7, "Risk / trade", "$" + str.tostring(riskUsd), color.white)
