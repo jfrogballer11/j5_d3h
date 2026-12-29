@@ -30,7 +30,7 @@ what is said and shown on screen, not a copy.
 
 ## Install
 Do this once in a browser at tradingview.com (the phone app can't edit Pine scripts):
-1. Open **MNQ1!** (Micro Nasdaq) on any chart from **1 minute to 1 hour**, with extended hours (ETH) on.
+1. Open **MNQ1!** (Micro Nasdaq) or **NQ1!** (E-mini Nasdaq) on any chart from **1 minute to 1 hour**, with extended hours (ETH) on.
 2. Open **Pine Editor**, delete what's there, and paste in `quant_orb.pine`.
 3. Click **Save**, then **Add to chart**. It's then under **My scripts** in the phone app.
 4. Open **Strategy Report** to see past results.
@@ -39,6 +39,23 @@ Alerts: **Create alert -> Condition: Quant ORB**, and keep **alert() function ca
 
 For other markets, set commission in the script's **Properties** tab. The default, $0.62 per contract per
 side plus 1 tick of slippage, is a guess for micro futures; put in what your broker charges.
+
+## Nasdaq futures: MNQ and NQ
+Both follow the same price, so the signals are nearly identical. NQ is 10 times bigger: $20 a point instead of $2.
+
+Oct 19 - Dec 29, 2026, 15-minute chart, momentum filter (ATR filter had too little history):
+
+| Market and settings | Account | Trades | Net | Worst drop |
+|---|---|---|---|---|
+| MNQ, $1,500 risk (default) | $100,000 | 38 | +$4,684 | $5,239 |
+| NQ, $1,500 risk (default) | $100,000 | 0 | $0 | $0 |
+| NQ, $1,500 risk, "Trade 1 contract anyway" | $100,000 | 39 | +$32,442 | $16,747 |
+| NQ, $15,000 risk, $2.25 commission | $1,000,000 | 38 | +$29,810 | $50,461 |
+
+- On NQ, one contract risked about $3,900 on a typical day, so the default $1,500 skips every trade. The info table shows what
+  one contract risks today.
+- "Trade 1 contract anyway" (Position size settings) risks more than your limit. Its biggest loss here was $6,366 on one trade.
+- On NQ, set commission in the Properties tab to what your broker charges.
 
 ## Timeframes
 Works on any chart from 1 minute to 1 hour. By default the signals come from 15-minute candles on every chart.
