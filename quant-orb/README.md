@@ -59,6 +59,22 @@ Results in a Pine emulator (not TradingView), Oct 19 - Dec 29, 2026, $100,000 ac
 "On" means the volume filter only: there was too little history for the ATR filter to switch on.
 These samples are too small to prove anything either way.
 
+### Longer S&P test (approximate)
+SPY, hourly candles, Feb 2024 - Dec 2026, $100,000 account, $1,500 risk, size cap 4x, **no commission**.
+Hourly data can't show 9:30-9:45, so this uses a **9:30-10:30 range**. It is a cousin of the script's default, not the same test.
+
+| Filters | Trades | Win rate | Net | Worst drop | 2024 | 2025 | 2026 |
+|---|---|---|---|---|---|---|---|
+| On | 337 | 48% | +$1,314 | $16,801 | -$11,187 | +$19,071 | -$6,569 |
+| Off | 664 | 47% | +$8,737 | $16,329 | +$2,857 | +$14,742 | -$8,862 |
+
+SPY itself rose about 51% over the same period.
+
+### Full history on TradingView
+Open MES1! or ES1! on the 15-minute chart with the script added, then **Strategy Report -> date range -> Entire history**.
+That uses Deep Backtesting, which needs a paid TradingView plan. ES1! goes back further than MES1!, which started in 2019;
+on ES1!, raise "Risk per trade" (for example to $15,000 with a $1,000,000 account) or most days are skipped.
+
 ## Before you trust it
 - The video's settings were picked by testing many combinations on the same history shown in the results.
   That makes past results look better than future ones are likely to be.

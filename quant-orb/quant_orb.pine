@@ -153,7 +153,7 @@ filtersOk = atrOk and rvolOk
 
 // ---------------- Signal ----------------
 flat = strategy.position_size == 0
-canEnter = dayLive and not inRange and bar_index > rBar and closeMin <= cutoffMin and closeMin < flatMin and flat
+canEnter = dayLive and not inRange and bar_index > rBar and closeMin <= cutoffMin and closeMin < flatMin and flat and not session.islastbar
 longOk  = dirIn != "Short only" and not longDone and (allowRev or not shortDone)
 shortOk = dirIn != "Long only" and not shortDone and (allowRev or not longDone)
 rawLong  = canEnter and longOk and close > rHi
@@ -261,7 +261,7 @@ if goLong or goShort
          " | target " + str.tostring(tTarget, format.mintick), alert.freq_once_per_bar_close)
 
 // Close before the session ends. Also catches early-close days and charts that stop at 4 pm.
-if not flat and (closeMin >= flatMin or openMin < 570 or session.islastbar)
+if not flat and (closeMin >= flatMin or openMin < 570 or session.islastbar or tBar < rBar)
     strategy.close_all(comment = "EOD Close", immediately = true)
 
 // ---------------- Plots ----------------
