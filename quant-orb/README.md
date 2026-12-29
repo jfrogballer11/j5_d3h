@@ -30,7 +30,7 @@ what is said and shown on screen, not a copy.
 
 ## Install
 Do this once in a browser at tradingview.com (the phone app can't edit Pine scripts):
-1. Open **MNQ1!** (Micro Nasdaq) on the **15-minute** chart, with extended hours (ETH) on.
+1. Open **MNQ1!** (Micro Nasdaq) on any chart from **1 minute to 1 hour**, with extended hours (ETH) on.
 2. Open **Pine Editor**, delete what's there, and paste in `quant_orb.pine`.
 3. Click **Save**, then **Add to chart**. It's then under **My scripts** in the phone app.
 4. Open **Strategy Report** to see past results.
@@ -39,6 +39,28 @@ Alerts: **Create alert -> Condition: Quant ORB**, and keep **alert() function ca
 
 For other markets, set commission in the script's **Properties** tab. The default, $0.62 per contract per
 side plus 1 tick of slippage, is a guess for micro futures; put in what your broker charges.
+
+## Timeframes
+Works on any chart from 1 minute to 1 hour. By default the signals come from 15-minute candles on every chart.
+**1, 3, 5 and 15 minute** give the same trades. On **2, 10, 30, 45 minute and 1 hour** the script can only check when that chart's
+candle closes, so some signals come later or are missed.
+
+Nasdaq, Jan 2005 - May 2020, momentum + ATR filters:
+
+| Chart | Signals from | Net | 2005-2012 | 2013-2020 |
+|---|---|---|---|---|
+| 1 minute | 15-minute candles | +$62,440 | -$18,203 | +$80,643 |
+| 3 minute | 15-minute candles | +$72,723 | -$8,635 | +$81,357 |
+| 5 minute | 15-minute candles | +$68,356 | -$10,229 | +$78,584 |
+| 15 minute | 15-minute candles | +$67,813 | -$9,223 | +$77,037 |
+| 30 minute | chart close | +$41,753 | -$11,745 | +$53,499 |
+| 1 hour | chart close | +$45,492 | -$10,548 | +$56,040 |
+| 1 minute | its own candles | -$70,090 | -$167,167 | +$97,077 |
+| 3 minute | its own candles | -$36,854 | -$96,645 | +$59,791 |
+| 5 minute | its own candles | +$38,395 | -$67,059 | +$105,454 |
+
+The setting **Signal candles** switches to the chart's own candles. The small gaps between the first four rows come from seeing price
+moves inside each candle in more detail. Lower charts load fewer days of history on TradingView.
 
 ## Nasdaq results (current default: momentum + ATR filters)
 $1,500 risk per trade on $100,000.

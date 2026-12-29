@@ -6,8 +6,8 @@
 //   3. Stop    - other side of the range; Target 1.25R; stop moves to entry after +1R
 //   4. Filters - momentum and ATR regime, to skip weak breakouts (relative volume is optional)
 //   5. Exit    - anything still open is closed before the session ends
-// Set up for Nasdaq: MNQ1! on the 15-minute chart. It runs on other markets, but it lost money on the S&P 500 in testing.
-// This is a strategy(), so the Strategy Report tab shows its past results. Use a 15-minute chart (or lower).
+// Set up for Nasdaq: MNQ1!, on any chart from 1 minute to 1 hour (signals come from 15-minute candles on all of them). It runs on other markets, but it lost money on the S&P 500 in testing.
+// This is a strategy(), so the Strategy Report tab shows its past results.
 strategy("Quant ORB", shorttitle = "QORB", overlay = true, initial_capital = 100000,
      commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1,
      margin_long = 7, margin_short = 7, pyramiding = 0,
@@ -17,6 +17,7 @@ strategy("Quant ORB", shorttitle = "QORB", overlay = true, initial_capital = 100
 grpR = "1) Opening range"
 tz       = input.string("America/New_York", "Time zone", group = grpR)
 rangeStr = input.session("0930-0945", "Opening range", group = grpR)
+sigMode  = input.string("15-minute (tested)", "Signal candles", options = ["15-minute (tested)", "This chart's own candles"], group = grpR, tooltip = "15-minute: same signals on every chart from 1 to 15 minutes. On 30-minute and 1-hour charts it can only check when that chart's candle closes, so signals can come later. Own candles: every chart trades differently, and 1 and 3 minute did badly in testing.")
 weekdays = input.bool(true, "Weekdays only", group = grpR)
 
 grpT = "2) Trade rules"
@@ -53,22 +54,56 @@ goldCol   = input.color(#f2cb3d, "Signal candle", group = grpD)
 upCol     = input.color(#4caf50, "Profit zone", group = grpD)
 dnCol     = input.color(#ef5350, "Risk zone", group = grpD)
 
-if not timeframe.isintraday or timeframe.in_seconds() > 900
-    runtime.error("Quant ORB needs a 15-minute chart or lower.")
+chartSec = timeframe.in_seconds()
+if not timeframe.isintraday or chartSec < 60 or chartSec > 3600
+    runtime.error("Quant ORB works on charts from 1 minute to 1 hour.")
 
 // ---------------- Clock ----------------
 f_mins(string s) =>
     int(str.tonumber(str.substring(s, 0, 2)) * 60 + str.tonumber(str.substring(s, 3, 5)))
+f_sess(string s, int i) =>
+    int(str.tonumber(str.substring(s, i, i + 2)) * 60 + str.tonumber(str.substring(s, i + 2, i + 4)))
+f_minOf(int t) => hour(t, tz) * 60 + minute(t, tz)
 cutoffMin = f_mins(cutoffStr)
 flatMin   = f_mins(flatStr)
-days      = weekdays ? ":23456" : ":1234567"
-inRange    = not na(time(timeframe.period, rangeStr + days, tz))
-rangeStart = inRange and not inRange[1]
-closeMin   = hour(time_close, tz) * 60 + minute(time_close, tz)
-openMin    = hour(time, tz) * 60 + minute(time, tz)
+rsMin     = f_sess(rangeStr, 0)     // range start, minutes after midnight
+reMin     = f_sess(rangeStr, 5)     // range end
+closeMin  = f_minOf(time_close)
+openMin   = f_minOf(time)
+today     = dayofmonth(time, tz)
+dayOk     = not weekdays or (dayofweek(time, tz) != dayofweek.saturday and dayofweek(time, tz) != dayofweek.sunday)
+
+// Smaller candles inside each chart candle, so 30-minute and 1-hour charts can still see 9:30-9:45
+fits15 = 900 % chartSec == 0
+subTf  = fits15 ? timeframe.period : chartSec % 900 == 0 ? "15" : chartSec % 300 == 0 ? "5" : "1"
+[subT, subO, subH, subL] = request.security_lower_tf(syminfo.tickerid, subTf, [time, open, high, low])
+
+// Signal check: the close of each 15-minute candle, or the first chart candle to close after it
+own     = sigMode == "This chart's own candles"
+crosses = math.floor(closeMin / 15) > math.floor(openMin / 15)
+checkBar = own ? closeMin > reMin : crosses and closeMin >= reMin + 15
+slotEnd  = own or crosses
+
+// High, low and volume of the signal candle being built
+var float accHi = na
+var float accLo = na
+var float accVol = 0.0
+var bool  accNew = true
+if accNew
+    accHi := high
+    accLo := low
+    accVol := nz(volume)
+else
+    accHi := math.max(accHi, high)
+    accLo := math.min(accLo, low)
+    accVol += nz(volume)
+accNew := slotEnd
+sigHi  = accHi
+sigLo  = accLo
+sigVol = accVol
 
 // ---------------- Overnight high / low (6 pm to the range) ----------------
-overnight = openMin >= 1080 or openMin < 570
+overnight = openMin >= 1080 or closeMin <= 570
 onStart   = overnight and not overnight[1]
 var float onHi = na
 var float onLo = na
@@ -96,26 +131,45 @@ var line  hiLine = na
 var line  loLine = na
 var line  onHiLine = na
 var line  onLoLine = na
-if rangeStart
-    rHi := high
-    rLo := low
-    rBar := bar_index
-    rDay := dayofmonth(time, tz)
+var float dayOpen = na
+var float rthClose = na
+var float prevClose = na
+nSub = fits15 ? 1 : array.size(subT)
+bool newRange = false
+if dayOk and nSub > 0
+    for i = 0 to nSub - 1
+        int   st = fits15 ? time : array.get(subT, i)
+        float so = fits15 ? open : array.get(subO, i)
+        float sh = fits15 ? high : array.get(subH, i)
+        float sl = fits15 ? low  : array.get(subL, i)
+        sm = f_minOf(st)
+        if sm == 570
+            prevClose := rthClose
+            dayOpen := so
+        if sm >= rsMin and sm < reMin
+            if na(rDay) or rDay != today or bar_index - rBar > 1500
+                rHi := sh
+                rLo := sl
+                rBar := bar_index
+                rDay := today
+                newRange := true
+            else
+                rHi := math.max(rHi, sh)
+                rLo := math.min(rLo, sl)
+if newRange
     longDone := false
     shortDone := false
-    hiLine := line.new(bar_index, high, bar_index + 1, high, color = goldCol)
-    loLine := line.new(bar_index, low, bar_index + 1, low, color = goldCol)
+    hiLine := line.new(bar_index, rHi, bar_index + 1, rHi, color = goldCol)
+    loLine := line.new(bar_index, rLo, bar_index + 1, rLo, color = goldCol)
     onHiLine := na
     onLoLine := na
     if showON and not na(onHi)
-        onHiLine := line.new(math.max(onHiBar, bar_index - 400), onHi, bar_index + 1, onHi, color = color.gray)
-        onLoLine := line.new(math.max(onLoBar, bar_index - 400), onLo, bar_index + 1, onLo, color = color.gray)
-else if inRange
-    rHi := math.max(rHi, high)
-    rLo := math.min(rLo, low)
+        onHiLine := line.new(math.max(onHiBar, bar_index - 4000), onHi, bar_index + 1, onHi, color = color.gray)
+        onLoLine := line.new(math.max(onLoBar, bar_index - 4000), onLo, bar_index + 1, onLo, color = color.gray)
+inRange = rDay == today and closeMin <= reMin and closeMin > rsMin
 
 // The day is live from the range until the flat time, on that same date only
-dayLive = not na(rHi) and openMin >= 570 and closeMin <= flatMin and closeMin > 570 and dayofmonth(time, tz) == rDay
+dayLive = not na(rHi) and rDay == today and closeMin > rsMin and closeMin <= flatMin
 if dayLive and not na(hiLine)
     line.set_y1(hiLine, rHi)
     line.set_xy2(hiLine, bar_index, rHi)
@@ -138,37 +192,27 @@ type Slot
     array<float> v
 var slots = map.new<int, Slot>()
 float rvol = na
-if not na(volume) and volume > 0
-    Slot s = map.get(slots, openMin)
+if slotEnd and sigVol > 0
+    Slot s = map.get(slots, closeMin)
     if na(s)
         s := Slot.new(array.new<float>())
-        map.put(slots, openMin, s)
+        map.put(slots, closeMin, s)
     if array.size(s.v) >= 5
-        rvol := volume / array.avg(s.v)
-    array.push(s.v, volume)
+        rvol := sigVol / array.avg(s.v)
+    array.push(s.v, sigVol)
     if array.size(s.v) > rvolDays
         array.shift(s.v)
 
 // Momentum: is price outside the normal range of movement for this time of day?
-var int   rthDay = na
-var float dayOpen = na
-var float rthClose = na
-var float prevClose = na
 var moves = map.new<int, Slot>()
 float momUp = na
 float momDn = na
-isRth = openMin >= 570 and openMin < 960
-if isRth and (na(rthDay) or dayofmonth(time, tz) != rthDay)
-    rthDay := dayofmonth(time, tz)
-    prevClose := rthClose
-    dayOpen := open
-if isRth
-    rthClose := close
-if openMin >= 570 and openMin < 1005 and dayofmonth(time, tz) == rthDay
-    Slot q = map.get(moves, openMin)
+rthLive = rDay == today and not na(dayOpen) and closeMin > 570
+if rthLive and slotEnd and closeMin <= 1005
+    Slot q = map.get(moves, closeMin)
     if na(q)
         q := Slot.new(array.new<float>())
-        map.put(moves, openMin, q)
+        map.put(moves, closeMin, q)
     if array.size(q.v) >= momDays
         normal = array.avg(q.v) * momMult
         momUp := math.max(dayOpen, nz(prevClose, dayOpen)) * (1 + normal)
@@ -176,6 +220,8 @@ if openMin >= 570 and openMin < 1005 and dayofmonth(time, tz) == rthDay
     array.push(q.v, math.abs(close / dayOpen - 1))
     if array.size(q.v) > momDays
         array.shift(q.v)
+if rthLive and closeMin <= 960
+    rthClose := close
 momLong  = not useMom or na(momUp) or close > momUp
 momShort = not useMom or na(momDn) or close < momDn
 
@@ -186,15 +232,15 @@ filtersOk = atrOk and rvolOk
 
 // ---------------- Signal ----------------
 flat = strategy.position_size == 0
-canEnter = dayLive and not inRange and bar_index > rBar and closeMin <= cutoffMin and closeMin < flatMin and flat and not session.islastbar
+canEnter = dayLive and checkBar and closeMin <= cutoffMin and closeMin < flatMin and flat and not session.islastbar
 longOk  = dirIn != "Short only" and not longDone and (allowRev or not shortDone)
 shortOk = dirIn != "Long only" and not shortDone and (allowRev or not longDone)
 rawLong  = canEnter and longOk and close > rHi
 rawShort = canEnter and shortOk and close < rLo
 
 rangeW = rHi - rLo
-stopL = revTight and shortDone ? low : rHi - rangeW * stopPct / 100
-stopS = revTight and longDone ? high : rLo + rangeW * stopPct / 100
+stopL = revTight and shortDone ? sigLo : rHi - rangeW * stopPct / 100
+stopS = revTight and longDone ? sigHi : rLo + rangeW * stopPct / 100
 sigStop = rawLong ? stopL : rawShort ? stopS : na
 sigRisk = math.abs(close - sigStop)
 lot = nz(syminfo.mincontract, 1) > 0 ? nz(syminfo.mincontract, 1) : 1
@@ -211,6 +257,7 @@ var float tInitStop = na
 var float tStop = na
 var float tTarget = na
 var bool  tBE = false
+var float tBest = na        // furthest price in the trade's favor
 var int   tBar = na
 var int   tClosedBefore = 0
 var box   profitBox = na
@@ -233,9 +280,11 @@ if tDir != 0 and not flat
     if bar_index == tBar + 1
         tEntry := strategy.position_avg_price
         tTarget := f_target(tEntry, tInitStop, tDir)
+        tBest := tEntry
+    tBest := tDir == 1 ? math.max(tBest, high) : math.min(tBest, low)
     oneR = math.abs(tEntry - tInitStop)
-    moved = tDir == 1 ? high - tEntry : tEntry - low
-    if useBE and not tBE and moved >= beR * oneR
+    moved = math.abs(tBest - tEntry)
+    if useBE and slotEnd and not tBE and moved >= beR * oneR
         tBE := true
         tStop := tEntry
     if tDir == 1
@@ -303,13 +352,13 @@ plotshape(showSkip and rawLong and not goLong, "Filtered long", shape.xcross, lo
 plotshape(showSkip and rawShort and not goShort, "Filtered short", shape.xcross, location.belowbar, color.gray, size = size.tiny)
 
 // ---------------- Info table ----------------
-var table tb = table.new(position.top_right, 2, 9, bgcolor = color.new(#131722, 10), border_width = 1)
+var table tb = table.new(position.top_right, 2, 10, bgcolor = color.new(#131722, 10), border_width = 1)
 f_row(int r, string a, string b, color c) =>
     table.cell(tb, 0, r, a, text_color = color.silver, text_size = size.small, text_halign = text.align_left)
     table.cell(tb, 1, r, b, text_color = c, text_size = size.small, text_halign = text.align_left)
 
 if showTable and barstate.islast
-    status = tDir == 1 ? "LONG" : tDir == -1 ? "SHORT" : inRange ? "Building range" : canEnter and (longOk or shortOk) ? "Waiting for breakout" : "No trade now"
+    status = tDir == 1 ? "LONG" : tDir == -1 ? "SHORT" : inRange ? "Building range" : dayLive and closeMin <= cutoffMin and flat and (longOk or shortOk) ? "Waiting for breakout" : "No trade now"
     f_row(0, "Status", status, tDir == 1 ? upCol : tDir == -1 ? dnCol : color.white)
     f_row(1, "Range high", na(rHi) ? "-" : str.tostring(rHi, format.mintick), goldCol)
     f_row(2, "Range low", na(rLo) ? "-" : str.tostring(rLo, format.mintick), goldCol)
@@ -319,4 +368,5 @@ if showTable and barstate.islast
     f_row(6, "Target", tDir == 0 ? "-" : str.tostring(tTarget, format.mintick), color.white)
     momTxt = na(momUp) ? "no data" : close > momUp ? "strong up" : close < momDn ? "strong down" : "normal"
     f_row(8, "Momentum", momTxt + (not useMom ? " (off)" : ""), momTxt == "normal" ? color.orange : color.lime)
+    f_row(9, "Signals from", own ? "this chart" : "15-minute candles", color.white)
     f_row(7, "Risk / trade", "$" + str.tostring(riskUsd), color.white)
