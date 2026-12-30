@@ -14,7 +14,7 @@ what is said and shown on screen, not a copy.
 | Stop | Other side of the range | Shown |
 | Target | 1.25R (1.25 x the distance to the stop) | Worked out from the first video. The second video's trades work out to 1.0R; change "Target (R)" to match it |
 | Breakeven | Stop moves to entry after about +1R | Stop move shown; 1R fits every trade shown, exact value not visible |
-| Size | About $1,500 risk per trade on $100,000 | Worked out from the contract counts |
+| Size | Default is $500 risk per trade on MNQ, skipping days when one contract risks more. The video used about $1,500 on $100,000 | Video size worked out from the contract counts; $500 chosen for smaller drops |
 | Size cap | Position value at most 10x the account | Added here, so tight stops don't get orders rejected |
 | End of day | Open trades closed at 4:45 pm | "EOD Close" shown; time read off the chart |
 | Second trade | One trade each way per day | One such day shown |
@@ -80,7 +80,7 @@ moves inside each candle in more detail. Lower charts load fewer days of history
 
 ## Nasdaq futures, full history (real CME prices)
 
-1-minute NQ and MNQ prices from Databento (front contract by volume, not back-adjusted), default settings, $1,500 risk, 1 tick
+1-minute NQ and MNQ prices from Databento (front contract by volume, not back-adjusted), $1,500 risk and "Trade 1 contract anyway" (the defaults are now $500 and "Skip the trade"), 1 tick
 slippage. Fees per side: $0.62 on MNQ, $2.25 on NQ. The prices are licensed, so they are not in this repository.
 
 | Year | NQ (mini) | MNQ (micro) |
@@ -108,7 +108,7 @@ slippage. Fees per side: $0.62 on MNQ, $2.25 on NQ. The prices are licensed, so 
 | Worst drop | $42,330 | $10,371 |
 
 - MNQ, June 2020 to January 2024, which no setting was chosen on: 586 trades, 54% win, +$49,568, profit factor 1.19.
-- MNQ with $500 risk and "Skip the trade": 984 trades, +$38,694, worst drop $2,715.
+- **Current defaults**, MNQ with $500 risk and "Skip the trade": 984 trades, +$38,694, worst drop $2,715.
 - Recent NQ results are inflated in size, because one mini often risks more than $1,500.
 - The script itself, run in a Pine emulator on 2026 MNQ prices, matched this test on all 150 trades.
 - TradingView's own report for Jun 30 - Dec 30, 2026 showed 70 trades, 50% win, +$5,725. Starting this test cold on the same dates gives

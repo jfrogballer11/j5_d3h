@@ -7,6 +7,7 @@
 //   4. Filters - momentum and ATR regime, to skip weak breakouts (relative volume is optional)
 //   5. Exit    - anything still open is closed before the session ends
 // Set up for Nasdaq futures, MNQ1! (Micro) and NQ1! (E-mini), on any chart from 1 minute to 1 hour (signals come from 15-minute candles on all of them). It runs on other markets, but it lost money on the S&P 500 in testing.
+// Default size: MNQ at $500 risk per trade; days when one contract risks more than that are skipped. NQ needs a much higher risk setting.
 // This is a strategy(), so the Strategy Report tab shows its past results.
 strategy("Quant ORB", shorttitle = "QORB", overlay = true, initial_capital = 100000,
      commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1,
@@ -42,10 +43,10 @@ rvolMin = input.float(1.0, "min x normal", minval = 0, step = 0.05, inline = "rv
 rvolDays = input.int(20, "Days in the volume average", minval = 5, maxval = 60, group = grpF)
 
 grpP = "4) Position size"
-riskUsd = input.float(1500, "Risk per trade ($)", minval = 1, group = grpP)
+riskUsd = input.float(500, "Risk per trade ($)", minval = 1, group = grpP)
 maxLev  = input.float(10, "Max position value (x account)", minval = 0.1, step = 1, group = grpP, tooltip = "Caps the contract count when the stop is very tight, so the order isn't rejected for lack of margin. Use 10 for futures, 1 to 4 for shares such as SPY.")
 
-oneMin  = input.string("Trade 1 contract anyway", "If 1 contract risks more than that", options = ["Skip the trade", "Trade 1 contract anyway"], group = grpP, tooltip = "Matters most on NQ, where 1 contract is 10 times the size of 1 MNQ. Trading 1 anyway means risking MORE than the amount above.")
+oneMin  = input.string("Skip the trade", "If 1 contract risks more than that", options = ["Skip the trade", "Trade 1 contract anyway"], group = grpP, tooltip = "Matters most on NQ, where 1 contract is 10 times the size of 1 MNQ. Trading 1 anyway means risking MORE than the amount above.")
 
 grpD = "Display"
 showON    = input.bool(true, "Overnight high/low lines", group = grpD)
