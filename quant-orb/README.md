@@ -248,6 +248,15 @@ candle closes back inside with the hourly candle flipped, stop past the sweep, t
 - As a filter on our own reversals, the sweep of the last hour or 4 hours helped in some years and hurt in others.
 - Not tested: his own judgment on which setups to take, inversion gaps, recent S&P futures.
 
+### "Sweep and inverse" (sweep + inverted fair value gap), tested and not added
+Rules as coded: an untouched Asia, London or previous-day high or low, or a 30-minute swing inside a 30-minute gap, is swept. A fair value gap made on
+the way there is then closed through (the inversion). Enter at the next open, stop past the sweep, target the next untouched level on the other side
+(or 1x / 2x the risk), at most 2 trades a day, out by 4 pm New York.
+- 80 versions (1, 2, 3 and 5-minute candles, 9:30-11:30 or until 3 pm, plus a few overnight). MNQ 2019-2026: 9 made money. NQ 2010-2019: 2 did. None did in both.
+- Closest to the video (1-minute, all levels, next level as target, 9:30-11:30): MNQ 1,165 trades, 23% win, -$2,526. NQ 1,360 trades, 23% win, -$4,112.
+- Even before costs, the 1:1 version on 1-minute candles was no better than a coin flip in both periods.
+- Not tested: 30-second candles (our prices are 1-minute) and choosing setups by eye.
+
 ### Higher win rate, tested
 Take profit made smaller, 1 contract of each setup, fees included, take profit only counts when price trades through it.
 

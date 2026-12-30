@@ -77,6 +77,7 @@ Bracket (OCO) = stop and target placed together, one cancels the other. Always s
 | 85% win rate by tiny targets | One loss takes more than four wins; lost in the older years |
 | RP Profits 8 AM | -$4,244 on 1 and 5-minute charts, 28% win |
 | Trader Kane 50% model | 54 of 55 versions lost |
+| Sweep and inverse (sweep + inverted fair value gap) | 80 versions, none made money in both periods; 1-minute only, not 30-second |
 | Limit order entries, pattern forecast | Not better |
 
 The good years are mostly 2019-26. Say so: there is no proven edge in the older years, and picked settings always look better than the future.
