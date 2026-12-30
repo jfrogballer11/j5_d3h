@@ -271,6 +271,8 @@ It uses the first look: filled LONG / SHORT / REVERSAL bubbles, Entry / Stop / T
 in the git history (commit 4196394).
 
 ## Breakouts, scalps and reversals in one script (`quant_orb_both.pine`, "Quant ORB 3-in-1")
+It has the same bubbles, tags and info box as QORB, plus the Strategy Report. TradingView adds its own small trade arrows to any strategy; turn them
+off in the script's settings, Style tab.
 Each has its own position, stop and take profit. Every rule, size, line, color and text size is a setting; the defaults are what was tested.
 - **Breakout** = the hold-for-the-day rules, **Scalp** = the scalper's rules (both on the yellow candle).
 - **Reversal** (orange candle): price goes outside the 9:30-9:45 range, then a 15-minute candle closes back inside. Trade the other way, stop one
