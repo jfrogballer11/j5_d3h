@@ -248,6 +248,21 @@ candle closes back inside with the hourly candle flipped, stop past the sweep, t
 - As a filter on our own reversals, the sweep of the last hour or 4 hours helped in some years and hurt in others.
 - Not tested: his own judgment on which setups to take, inversion gaps, recent S&P futures.
 
+### Higher win rate, tested
+Take profit made smaller, 1 contract of each setup, fees included, take profit only counts when price trades through it.
+
+| Setup, take profit x risk | MNQ 2019-26 win / net | NQ 2010-19 win / net |
+|---|---|---|
+| Now: all three, 1.25 / 1.25 / 2 | 50% / +$43,592 | 44% / +$1,781 |
+| Breakouts and scalps only, 1.25 | 57% / +$33,993 | 51% / +$3,330 |
+| Breakouts and scalps only, 1 | 60% / +$31,399 | 54% / +$2,887 |
+| Breakouts and scalps only, 0.5 | 69% / +$19,581 | 64% / +$554 |
+| Breakouts and scalps only, 0.2 | 85% / +$9,278 | 80% / -$1,378 |
+| All three, 0.15 | 85% / +$5,871 | 75% / -$4,231 |
+
+At 0.2 the average MNQ win is $40 and the average loss is $175, so one loss takes back more than four wins. No version with an 85% win rate made
+money in both periods. Moving the stop to the entry or not made almost no difference.
+
 ## Clean chart version (`quant_orb_clean.pine`, "QORB")
 The 3-in-1 as an indicator instead of a strategy, so TradingView adds no trade arrows and there is nothing to switch off. Same rules and same trades
 (347 of 347 against the strategy version on 1, 5 and 15-minute charts, in the emulator). Settings are numbers, colors and sizes; risk 0 turns a setup
