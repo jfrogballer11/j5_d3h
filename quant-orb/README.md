@@ -22,7 +22,7 @@ There are no settings: the rules are fixed near the top of `quant_orb.pine`.
 | Momentum filter | Breakout must be outside the normal move for that time of day (14 days) | Idea from the paper in the second video |
 
 On the chart: yellow candle = breakout signal, green box = profit zone, red box = risk zone, dark lines = overnight high and low.
-Each trade has a BUY or SELL tag, colored Entry, Stop and Target prices, and an EXIT tag with the result. The box at the top right says what to
+Each trade has a BUY or SELL tag, colored Entry, Stop and Take profit prices, and an EXIT tag with the result. The box at the top right says what to
 do now and when the last signal was.
 
 **Results further down marked "Hold for the day", and all older tests, came from the hold-for-the-day script,
