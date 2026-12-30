@@ -1,32 +1,30 @@
-# Quant ORB for Nasdaq (TradingView strategy)
+# Quant ORB Scalper for Micro Nasdaq (TradingView strategy)
 
-An opening range breakout script, rebuilt from the @tradex_labs TikTok video that shows
-"TradeX QuantORB" on Micro Nasdaq futures. It is set up for Nasdaq (MNQ1!); it lost money on the S&P 500 in testing. The creator's code isn't public, so this is a rebuild from
-what is said and shown on screen, not a copy.
+A scalping script for **MNQ1!** on 1, 5 or 15-minute charts, built on the opening range breakout in the @tradex_labs TikTok video
+("TradeX QuantORB"). It is a rebuild from what the video says and shows, not the creator's code, and the scalp rules are our own.
+There are no settings: the rules are fixed near the top of `quant_orb.pine`.
 
 ## Rules
 
-| Rule | Setting | Where it comes from |
+| Rule | Value | Where it comes from |
 |---|---|---|
 | Opening range | 9:30-9:45 am New York, high and low | Said in the video |
-| Signal | A candle **closes** outside the range and is painted yellow | Said and shown |
+| Signal | A 15-minute candle **closes** outside the range and is painted yellow | Said and shown |
 | Entry | Open of the next candle | Shown |
-| Stop | Other side of the range | Shown |
-| Target | 1.25R (1.25 x the distance to the stop) | Worked out from the first video. The second video's trades work out to 1.0R; change "Target (R)" to match it |
-| Breakeven | Stop moves to entry after about +1R | Stop move shown; 1R fits every trade shown, exact value not visible |
-| Size | Default is $500 risk per trade on MNQ, skipping days when one contract risks more. The video used about $1,500 on $100,000 | Video size worked out from the contract counts; $500 chosen for smaller drops |
-| Size cap | Position value at most 10x the account | Added here, so tight stops don't get orders rejected |
-| End of day | Open trades closed at 4:45 pm | "EOD Close" shown; time read off the chart |
-| Second trade | One trade each way per day | One such day shown |
-| Second trade's stop | Far end of its signal candle | **My guess** |
-| ATR and relative volume filters | ATR on, at least 0.8x normal. Volume off (it hurt Nasdaq results), 1.0x if turned on | Filters are named in the video; **formulas and numbers are my guess** |
-| Momentum filter | Breakout must be outside the normal move for that time of day (14-day average) | Second video shows a momentum filter and the SSRN paper behind it; **this version is built from the paper's idea, not the creator's formula** |
-| No new trades after | 3:30 pm | **My guess** |
+| Stop | Far end of the yellow candle | Added for scalping; the video uses the other side of the range |
+| Target | 1.25R (1.25 x the distance to the stop) | Worked out from the video |
+| Breakeven | Stop moves to entry after +1R | Move shown; exact value is a guess |
+| Longest trade | 60 minutes | Added for scalping |
+| No new trades after | 11:30 am | Added for scalping |
+| Trades per day | One each way at most | Shown |
+| Size | $500 risk, skipped if one contract risks more; position value at most 10x the account | Chosen here |
+| ATR filter | Skip when daily ATR is under 0.8x its 50-day average | Filter named in the video; formula and number are a guess |
+| Momentum filter | Breakout must be outside the normal move for that time of day (14 days) | Idea from the paper in the second video |
 
-## On the chart
-- Dark lines (light on a dark chart) = overnight high and low, information only. Opening range lines are off by default.
-- Yellow candle = breakout signal. Green box = profit zone, red box = risk zone.
-- Small gray x (off by default) = a breakout the filters skipped. A later candle can still trigger.
+On the chart: yellow candle = breakout signal, green box = profit zone, red box = risk zone, dark lines = overnight high and low.
+
+**Results further down marked "Hold for the day", and all older tests, came from an earlier version with settings** (last in commit
+`2e033d3`). It used the other side of the range as the stop and held until the target, the stop or 4:45 pm.
 
 ## Install
 Do this once in a browser at tradingview.com (the phone app can't edit Pine scripts):
@@ -50,9 +48,8 @@ Oct 19 - Dec 29, 2026, 15-minute chart, momentum filter (ATR filter had too litt
 | MNQ (micro), $0.62 commission | $100,000 | 39 | 54% | +$5,314 | $5,239 | -$1,530 |
 | NQ (mini), $2.25 commission | $100,000 | 39 | 54% | +$32,315 | $16,778 | -$6,370 |
 
-- These two rows used $1,500 risk and "Trade 1 contract anyway". The defaults are now $500 and "Skip the trade", so NQ takes almost
+- These two rows used $1,500 risk and "Trade 1 contract anyway". The script now uses $500 and skips the trade, so NQ takes almost
   no trades unless you raise the risk (one contract risked about $3,900 on a typical day).
-- The info table (off by default) and alerts show how many micros or minis fit the risk limit, on either chart.
 - Results elsewhere in this file used "Skip the trade" unless they say otherwise.
 - On NQ, set commission in the Properties tab to what your broker charges.
 
@@ -75,13 +72,13 @@ Nasdaq, Jan 2005 - May 2020, momentum + ATR filters:
 | 3 minute | its own candles | -$36,854 | -$96,645 | +$59,791 |
 | 5 minute | its own candles | +$38,395 | -$67,059 | +$105,454 |
 
-The setting **Signal candles** switches to the chart's own candles. The small gaps between the first four rows come from seeing price
+The earlier version could switch to the chart's own candles. The small gaps between the first four rows come from seeing price
 moves inside each candle in more detail. Lower charts load fewer days of history on TradingView.
 
-## Scalp style (default)
+## Scalping results (this script)
 
 Same 15-minute breakout signal and filters, but the stop is the far end of the breakout candle, a trade lasts 60 minutes at most, and no
-new trades start after 11:30. Switch **Style** to "Hold for the day" for the original rules. The results elsewhere in this file are for
+new trades start after 11:30. "Hold for the day" is the earlier version with the original rules. The results elsewhere in this file are for
 "Hold for the day".
 
 MNQ, May 2019 - Dec 2026, real 1-minute prices, $500 risk, fees and 1 tick slippage:
@@ -100,7 +97,7 @@ MNQ, May 2019 - Dec 2026, real 1-minute prices, $500 risk, fees and 1 tick slipp
 
 ## Nasdaq futures, full history (real CME prices)
 
-1-minute NQ and MNQ prices from Databento (front contract by volume, not back-adjusted), $1,500 risk and "Trade 1 contract anyway" (the defaults are now $500 and "Skip the trade"), 1 tick
+1-minute NQ and MNQ prices from Databento (front contract by volume, not back-adjusted), $1,500 risk and "Trade 1 contract anyway" (the script now uses $500 and skips the trade), 1 tick
 slippage. Fees per side: $0.62 on MNQ, $2.25 on NQ. The prices are licensed, so they are not in this repository.
 
 | Year | NQ (mini) | MNQ (micro) |
@@ -128,7 +125,7 @@ slippage. Fees per side: $0.62 on MNQ, $2.25 on NQ. The prices are licensed, so 
 | Worst drop | $42,330 | $10,371 |
 
 - MNQ, June 2020 to January 2024, which no setting was chosen on: 586 trades, 54% win, +$49,568, profit factor 1.19.
-- **Current defaults**, MNQ with $500 risk and "Skip the trade": 984 trades, +$38,694, worst drop $2,715.
+- Hold for the day, MNQ with $500 risk and "Skip the trade": 984 trades, +$38,694, worst drop $2,715.
 - Recent NQ results are inflated in size, because one mini often risks more than $1,500.
 - The script itself, run in a Pine emulator on 2026 MNQ prices, matched this test on all 150 trades.
 - TradingView's own report for Jun 30 - Dec 30, 2026 showed 70 trades, 50% win, +$5,725. Starting this test cold on the same dates gives
@@ -157,7 +154,7 @@ $1,500 risk per trade on $100,000.
 |---|---|---|
 | MES1! | $5 | Best fit: contracts are small enough to size properly |
 | ES1! | $50 | One contract often risks more than $1,500, so many days are skipped |
-| SPY | $1 a share | In settings, set max position value to 1-4 and commission to your broker's |
+| SPY | $1 a share | Lower `maxLev` in the script to 1-4, and set commission to your broker's |
 
 Results in a Pine emulator (not TradingView), Oct 19 - Dec 29, 2026, $100,000 account, $1,500 risk, fees included:
 
