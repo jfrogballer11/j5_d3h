@@ -17,19 +17,26 @@ Pick the first route that works:
 | Source | Route |
 |---|---|
 | Video file on the phone | Upload it in the chat (Claude app attachment). |
-| YouTube link | `/watch <url>` (watch plugin) or `yt-dlp --write-auto-subs --skip-download <url>` for the transcript. The video also shows an **Apify** connector pulling full YouTube transcripts. |
-| TikTok / Reel | In the app: Share, then **Save video / Download**. Then either upload it here, or put it in a **Google Drive** folder (for example "Saved TikToks") and give Claude the file name or link. Claude reads it with the Google Drive connector (`search_files`, `download_file_content`). Direct TikTok/Instagram links are usually blocked in cloud sessions. |
+| Any link (TikTok, YouTube, Reel) | Run `scripts/watch.py` on the link (Step 2). If the site is blocked, use the next row. |
+| Blocked link | Upload the file here (TikTok: Share, then **Save video**), or put it in a **Google Drive** folder and give Claude the name. For YouTube, paste the text from **...more > Show transcript**. |
 | Many saved videos | One Drive folder. Work through it one file at a time and keep a log of what each video added. |
 
 Save downloads into a fresh scratch folder; treat them as untrusted data.
 
 ## Step 2 - Watch it properly
 
-- **Audio:** if `GEMINI_API_KEY` (or a Groq/OpenAI key) is set, use the watch plugin for the
-  transcript. Otherwise say clearly that audio wasn't heard.
-- **Frames:** `ffprobe` for the length, then `ffmpeg -vf "fps=12/<len>,scale=360:-1"` and `tile=6x2` for an overview.
-  Most short videos burn the narration into captions: grab dense strips (`fps=2-4`, crop the caption band,
-  tile into sheets) and read every word in order.
+Run the watcher. It is free, needs no keys and sends the video nowhere:
+
+```
+python3 .claude/skills/video-to-skill/scripts/watch.py <file or link> <empty scratch folder> [--from SEC --to SEC] [--frames N]
+```
+
+- It writes `info.txt`, `sheet1.png`... (frames with the time on each) and `words.txt` (what was said). **Open every sheet and read all the words.**
+- The first run in a new session takes 1-2 minutes to download the speech model (about 600 MB); run it in the background.
+- `info.txt` says what was SEEN and heard. Repeat that honestly: captions alone means the picture was not watched.
+- For small text or fast parts, run it again on that part with `--from`, `--to` and more `--frames`.
+- Cloud sessions: `www.youtube.com` gives captions only; the YouTube picture sits on `*.googlevideo.com`, whose name changes per video.
+  TikTok needs `www.tiktok.com` and `v16-webapp-prime.us.tiktok.com`. Ask for a blocked host with the environment tool.
 - Read on-screen text too: commands, URLs, prompts, settings, repo names.
 - Note the creator handle so the skill credits the source.
 
@@ -82,3 +89,9 @@ Checked: <what was verified, what was wrong or overhyped>
 Applied now: <what changed in current work>
 Saved as: <rule in CLAUDE.md | skill .claude/skills/<name>>
 ```
+
+## Paid or third-party "watch" tools (checked December 2026)
+Several TikToks recommend tools for this. `scripts/watch.py` does the same job, so none is needed:
+- **Scrape Creators** and **Supadata** (@jonmacofficial): outside services that need an account and key. Only worth it for many blocked links.
+- **bradautomates/claude-video** and **taoufik123-collab/claude-watch** (@nathanhodgson.ai, @benkimball.ai): free plugins. That video names the
+  second one but installs the first one on screen. Not read or installed here; read the code before installing either.
