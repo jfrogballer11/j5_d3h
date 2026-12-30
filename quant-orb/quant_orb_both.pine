@@ -76,7 +76,7 @@ upCol    = input.color(#4caf50, "Profit side", inline = "bx", group = gC)
 dnCol    = input.color(#ef5350, "Risk side", inline = "bx", group = gC)
 boxFade  = input.int(78, "See-through %", minval = 0, maxval = 100, group = gC)
 boxMin   = input.int(8, "Smallest box width (candles)", minval = 1, maxval = 100, group = gC)
-showSig  = input.bool(true, "Long / short bubbles", group = gC)
+showSig  = input.bool(false, "Long / short bubbles", group = gC)
 showTags = input.bool(true, "Entry, stop and take profit tags", group = gC)
 showExit = input.bool(true, "Profit or loss at the exit", group = gC)
 tagSize  = input.string("Normal", "Text size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], group = gC)
@@ -505,7 +505,7 @@ f_manage(Trade t) =>
         label.set_xy(t.entryLab, right, t.entry)
         label.set_xy(t.stopLab, right, t.stop)
         label.set_xy(t.targetLab, right, t.target)
-        label.set_text(t.entryLab, t.be ? "" : f_px("Entry", t.entry))
+        label.set_text(t.entryLab, t.be ? "" : f_px((t.dir == 1 ? "LONG" : "SHORT") + " entry", t.entry))
         label.set_text(t.stopLab, t.name + (t.be ? " stop moved to entry: " : " stop: ") + str.tostring(t.stop, format.mintick))
         label.set_text(t.targetLab, f_px(t.name + " take profit", t.target))
         if t.be
@@ -516,7 +516,7 @@ f_manage(Trade t) =>
                 float xp = strategy.closedtrades.exit_price(c)
                 color wl = won >= 0 ? winCol : lossCol
                 int xb = strategy.closedtrades.exit_bar_index(c)
-                label.new(xb, xp, str.upper(t.name) + " EXIT " + str.tostring(xp, format.mintick) + "  " + (won >= 0 ? "+$" : "-$") + str.tostring(math.abs(won), "#"), style = t.dir == 1 ? label.style_label_down : label.style_label_up, color = wl, textcolor = tagText, size = f_size_(tagSize), tooltip = t.name + (t.dir == 1 ? " long " : " short ") + str.tostring(t.qty) + ", in " + str.tostring(t.entry, format.mintick) + ", out " + str.tostring(xp, format.mintick))
+                label.new(xb, xp, str.upper(t.name) + (t.dir == 1 ? " LONG" : " SHORT") + " EXIT " + str.tostring(xp, format.mintick) + "  " + (won >= 0 ? "+$" : "-$") + str.tostring(math.abs(won), "#"), style = t.dir == 1 ? label.style_label_down : label.style_label_up, color = wl, textcolor = tagText, size = f_size_(tagSize), tooltip = t.name + (t.dir == 1 ? " long " : " short ") + str.tostring(t.qty) + ", in " + str.tostring(t.entry, format.mintick) + ", out " + str.tostring(xp, format.mintick))
             t.dir := 0
     true
 
@@ -542,7 +542,7 @@ f_enter(Trade t, int dir, float qty, float stop) =>
             t.profitBox := box.new(bar_index, math.max(t.entry, t.target), bar_index + 1, math.min(t.entry, t.target), border_color = upCol, bgcolor = color.new(upCol, boxFade))
             t.riskBox := box.new(bar_index, math.max(t.entry, t.stop), bar_index + 1, math.min(t.entry, t.stop), border_color = dnCol, bgcolor = color.new(dnCol, boxFade))
         if showTags
-            t.entryLab := f_tag(bar_index + 1, t.entry, f_px("Entry", t.entry), entryCol)
+            t.entryLab := f_tag(bar_index + 1, t.entry, f_px((t.dir == 1 ? "LONG" : "SHORT") + " entry", t.entry), entryCol)
             t.stopLab := f_tag(bar_index + 1, t.stop, f_px(t.name + " stop", t.stop), stopCol)
             t.targetLab := f_tag(bar_index + 1, t.target, f_px(t.name + " take profit", t.target), tpCol)
         alert("QORB " + str.upper(t.name) + (dir == 1 ? " LONG " : " SHORT ") + syminfo.ticker + " x" + str.tostring(qty) + " | entry ~" +
