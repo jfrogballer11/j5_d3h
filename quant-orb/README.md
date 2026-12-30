@@ -93,6 +93,8 @@ MNQ, May 2019 - Dec 2026, real 1-minute prices, $500 risk, fees and 1 tick slipp
 
 - Scalp by year: 2019 +$4,970, 2020 +$822, 2021 +$7,857, 2022 +$2,641, 2023 -$5,039, 2024 +$5,215, 2025 +$4,442, 2026 +$3,397.
 - Settings were picked on 2019-2022 (+$16,290); 2023-2026 was unseen (+$8,014, profit factor 1.12), which is weak enough to be luck.
+- 1, 3, 5 and 15-minute charts gave the same 31 entries from Oct 20 to Dec 28, 2026. Exits can differ slightly, because small candles show
+  the order of prices better. The momentum average always comes from 15-minute candles, so a 1-minute chart with little history still filters.
 - Faster versions failed: of 216 tests using 1 and 5-minute signals, 25 made money in both periods.
 - The script in a Pine emulator took the same 112 trades as this test from Jan 23 to Dec 28, 2026 (+$4,254 against +$4,264).
 

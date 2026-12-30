@@ -219,6 +219,30 @@ if slotEnd and sigVol > 0
         array.shift(s.v)
 
 // Momentum: is price outside the normal range of movement for this time of day?
+// On charts up to 15 minutes the average comes from 15-minute candles, which reach back
+// far enough even when the chart itself only loads a few days (1-minute charts).
+f_normalMove() =>
+    var hist = map.new<int, Slot>()
+    var float o930 = na
+    var int   oDay = na
+    int   cm = f_minOf(time_close)
+    float avg = na
+    if f_minOf(time) == 570
+        o930 := open
+        oDay := dayofmonth(time, tz)
+    if oDay == dayofmonth(time, tz) and cm > 570 and cm <= 1005
+        Slot h = map.get(hist, cm)
+        if na(h)
+            h := Slot.new(array.new<float>())
+            map.put(hist, cm, h)
+        if array.size(h.v) >= momDays
+            avg := array.avg(h.v)
+        array.push(h.v, math.abs(close / o930 - 1))
+        if array.size(h.v) > momDays
+            array.shift(h.v)
+    avg
+use15 = not own and chartSec <= 900
+avg15 = request.security(syminfo.tickerid, use15 ? "15" : timeframe.period, f_normalMove())
 var moves = map.new<int, Slot>()
 float momUp = na
 float momDn = na
@@ -228,8 +252,9 @@ if rthLive and slotEnd and closeMin <= 1005
     if na(q)
         q := Slot.new(array.new<float>())
         map.put(moves, closeMin, q)
-    if array.size(q.v) >= momDays
-        normal = array.avg(q.v) * momMult
+    float avgMove = use15 ? avg15 : array.size(q.v) >= momDays ? array.avg(q.v) : na
+    if not na(avgMove)
+        normal = avgMove * momMult
         momUp := math.max(dayOpen, nz(prevClose, dayOpen)) * (1 + normal)
         momDn := math.min(dayOpen, nz(prevClose, dayOpen)) * (1 - normal)
     array.push(q.v, math.abs(close / dayOpen - 1))
