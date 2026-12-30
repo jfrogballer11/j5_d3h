@@ -14,5 +14,6 @@
   a backtest, a price recorder and a limit order simulator.
 - `settings-pictures/`, `ssl-guide/`: settings screenshots for SSL Hybrid, Next Pivot and PVO.
 - Videos: when the user sends a video file or link, watch it with `.claude/skills/video-to-skill/scripts/watch.py` (picture and sound, free).
-- `.claude/skills/`: `video-to-skill`, `skill-finder`, `social-media-agent`, `claude-code-power-kit`.
+- Trading NQ or MNQ: read `.claude/skills/nasdaq-futures/SKILL.md` first (contract facts, how it moves, sizing, what was tested).
+- `.claude/skills/`: `nasdaq-futures`, `video-to-skill`, `skill-finder`, `social-media-agent`, `claude-code-power-kit`.
 - Branch `claude/sharp-hypatia-34rpz3`: Wi-Fi hotspot scripts.
