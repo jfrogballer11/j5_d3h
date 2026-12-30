@@ -216,15 +216,23 @@ on ES1!, raise "Risk per trade" (for example to $15,000 with a $1,000,000 accoun
   prop firm's loss limit before copying the position size.
 - Change settings on older data only, then check them on recent data you haven't looked at. Paper trade first.
 
-## Both strategies in one script (`quant_orb_both.pine`)
-Runs the scalper and the hold-for-the-day strategy side by side, each with its own position, stop and take profit, up to $500 risk each
-(up to $1,000 with both open). No settings, Central times. On 769 of the 1,034 days with a trade, both strategies traded.
-Trades equal the two separate scripts' trades exactly on 1, 5 and 15-minute test data (emulator, not TradingView).
+## Breakouts, scalps and reversals in one script (`quant_orb_both.pine`, "Quant ORB 3-in-1")
+Each has its own position, stop and take profit. Every rule, size, line, color and text size is a setting; the defaults are what was tested.
+- **Breakout** = the hold-for-the-day rules, **Scalp** = the scalper's rules (both on the yellow candle).
+- **Reversal** (orange candle): price goes outside the 9:30-9:45 range, then a 15-minute candle closes back inside. Trade the other way, stop one
+  tick past the furthest price, take profit 2x the risk, 60 minutes at most, none after 11:30 am New York, 1 contract.
+- A reversal is skipped while a breakout or scalp is open the other way. A new breakout closes a reversal in its way.
 
-MNQ, May 2019 to Dec 2026, fees and slippage included, worst drop measured by day:
+MNQ, May 2019 to Dec 2026, 1 contract each, fees and slippage included, worst drop by day (Python backtest):
 
-| | $500 risk each | 1 contract each |
-|---|---|---|
-| Day | +$38,694, drop $2,715 | +$24,249, drop $1,978 |
-| Scalp | +$24,305, drop $10,268 | +$6,815, drop $2,056 |
-| Both | +$62,999, drop $10,058, 2023 lost $3,584 | +$31,064, drop $3,006, no losing year |
+| | Trades | Win rate | Result | Worst drop |
+|---|---|---|---|---|
+| Breakout | 982 | 55% | +$23,532 | $1,869 |
+| Scalp | 861 | 51% | +$6,927 | $2,009 |
+| Reversal | 1,359 | 42% | +$6,620 | $2,628 |
+| All three | 3,202 | 48% | +$37,080 | $3,272 |
+
+The reversal rule was the best of 160 versions on 2019-2022, and only 46 of the 160 made money in both 2019-2022 and 2023-2026. Its result is weak
+evidence. At $500 risk per trade instead of 1 contract, reversals made $5,968 with a $15,225 drop, so they default to 1 contract.
+Script and backtest had the same entries and sizes for 45 of 45 trades from Sept 10 to Oct 28, 2026; the script took 11 more because the short
+price sample had no history for the quiet-market filter. Emulator only, not TradingView.
