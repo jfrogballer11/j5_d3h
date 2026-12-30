@@ -334,7 +334,8 @@ barcolor(goLong or goShort ? goldCol : na, title = "Signal candle")
 var table tb = table.new(position.top_right, 1, 5, bgcolor = #1e222d, border_width = 1)
 f_row(int row, string txt, color c) =>
     table.cell(tb, 0, row, txt, text_color = c, text_size = size.normal, text_halign = text.align_left)
-if barstate.islast
+// A strategy skips the unfinished live candle, so also draw on the last finished one when the chart loads
+if barstate.islast or barstate.islastconfirmedhistory
     table.clear(tb, 0, 0, 0, 4)
     if tDir != 0
         f_row(0, (tDir == 1 ? "BUY " : "SELL ") + str.tostring(flat ? sigQty : math.abs(strategy.position_size)), goldCol)
