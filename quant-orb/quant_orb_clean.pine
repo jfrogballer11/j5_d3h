@@ -4,6 +4,7 @@
 // The range is the high and low from 8:30 to 8:45 am Central. Signals come at the close of a 15-minute candle.
 //   Breakout - a candle closes outside the range (yellow). Stop at the other side of the range.
 //   Scalp    - same yellow candle, stop at its far end, volume rising.
+//   Breakouts and scalps only trade the way the day opened (above yesterday's close = long, below = short).
 //   Reversal - price goes outside, then a candle closes back inside (orange), volume rising. Trades the other way.
 // This only draws on the chart. It does not place trades. Profit and loss include $0.62 per contract each way and 1 tick of slippage.
 // Several trades can be open at once and risk more than $1,000 together. Past results do not promise future ones.
@@ -227,6 +228,9 @@ momShort = na(momDn) or close < momDn
 // With no data yet (start of the chart) a filter does not block
 atrOk = na(atrRegime) or atrRegime >= atrMin
 
+// Which way the day opened against yesterday's 3 pm close (Central): 1 = up, -1 = down. Breakouts and scalps only go that way.
+gapDir = na(dayOpen) or na(prevClose) ? 0 : dayOpen > prevClose ? 1 : dayOpen < prevClose ? -1 : 0
+
 // The three strategies
 type Trade
     string name
@@ -344,7 +348,7 @@ f_size(Trade t, float stop) =>
     most >= lot and t.fixedQty > 0 ? math.max(t.fixedQty, lot) : most
 // Contracts to trade now, 0 = no trade. Breakouts and scalps never hold opposite sides at once.
 f_signal(Trade t, bool free) =>
-    bool ok = brk != 0 and (volUp or not t.needVol) and free and closeMin <= t.lastEntry and sideNow != -brk and not (brk == 1 ? t.longDone : t.shortDone)
+    bool ok = brk != 0 and brk != -gapDir and (volUp or not t.needVol) and free and closeMin <= t.lastEntry and sideNow != -brk and not (brk == 1 ? t.longDone : t.shortDone)
     ok ? f_size(t, f_stop(t, brk)) : 0.0
 
 freeS = sideS == 0
@@ -483,3 +487,5 @@ if barstate.islast
     else
         f_cell(0, 0, dayLive and closeMin < lastLook ? "Watching until " + f_ct(lastLook) : "Next look " + f_ct(reMin + 15), grayCol)
         f_cell(0, 1, "Last: " + lastSig, grayCol)
+        if dayLive and gapDir != 0
+            f_cell(0, 2, gapDir == 1 ? "Opened up: long breakouts only" : "Opened down: short breakouts only", grayCol)

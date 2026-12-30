@@ -216,6 +216,20 @@ on ES1!, raise "Risk per trade" (for example to $15,000 with a $1,000,000 accoun
   prop firm's loss limit before copying the position size.
 - Change settings on older data only, then check them on recent data you haven't looked at. Paper trade first.
 
+## Opening direction rule (3-in-1 and clean version)
+Breakouts and scalps only trade the way the day opened against yesterday's close (4 pm New York). Found by testing 10 other exits and 20 filters on
+MNQ, then checked on NQ from 2010 to April 2019, which was not used to find it. 1 contract each at $2 a point, fees and slippage included:
+
+| | Trades | Win rate | Result | Worst drop |
+|---|---|---|---|---|
+| MNQ May 2019-Dec 2026, before | 2,470 | 50% | +$40,654 | $2,275 |
+| MNQ May 2019-Dec 2026, with the rule | 2,069 | 50% | +$43,812 | $2,166 |
+| NQ Jun 2010-Apr 2019, before | 2,777 | 43% | -$2,556 | $2,758 |
+| NQ Jun 2010-Apr 2019, with the rule | 2,206 | 44% | +$1,868 | $1,005 |
+
+Before 2019 the whole script barely broke even, and reversals lost money (-$1,509 with the rule). Letting reversals run to 3x until the close made
+that worse (-$3,155), so its better 2019-2026 result may not last. The tables below are from before this rule.
+
 ## Clean chart version (`quant_orb_clean.pine`, "QORB")
 The 3-in-1 as an indicator instead of a strategy, so TradingView adds no trade arrows and there is nothing to switch off. Same rules and same trades
 (347 of 347 against the strategy version on 1, 5 and 15-minute charts, in the emulator). Settings are numbers, colors and sizes; risk 0 turns a setup
