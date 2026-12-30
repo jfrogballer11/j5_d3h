@@ -78,6 +78,42 @@ Nasdaq, Jan 2005 - May 2020, momentum + ATR filters:
 The setting **Signal candles** switches to the chart's own candles. The small gaps between the first four rows come from seeing price
 moves inside each candle in more detail. Lower charts load fewer days of history on TradingView.
 
+## Nasdaq futures, full history (real CME prices)
+
+1-minute NQ and MNQ prices from Databento (front contract by volume, not back-adjusted), default settings, $1,500 risk, 1 tick
+slippage. Fees per side: $0.62 on MNQ, $2.25 on NQ. The prices are licensed, so they are not in this repository.
+
+| Year | NQ (mini) | MNQ (micro) |
+|---|---|---|
+| 2010 (from June) | -$27,274 | |
+| 2011 | +$9,633 | |
+| 2012 | +$23,452 | |
+| 2013 | -$2,089 | |
+| 2014 | -$4,768 | |
+| 2015 | +$1,300 | |
+| 2016 | -$3,154 | |
+| 2017 | +$15,025 | |
+| 2018 | +$20,468 | |
+| 2019 | +$23,824 | +$19,472 (from May) |
+| 2020 | +$11,934 | +$19,280 |
+| 2021 | +$17,374 | +$13,308 |
+| 2022 | +$48,655 | +$11,585 |
+| 2023 | +$29,392 | +$10,227 |
+| 2024 | +$48,780 | +$35,325 |
+| 2025 | +$17,418 | +$11,792 |
+| 2026 | +$66,188 | +$17,106 |
+| **Total** | **+$296,158** | **+$138,095** |
+| Trades / win rate | 2,341 / 51% | 1,122 / 54% |
+| Profit factor | 1.19 | 1.30 |
+| Worst drop | $42,330 | $10,371 |
+
+- MNQ, June 2020 to January 2024, which no setting was chosen on: 586 trades, 54% win, +$49,568, profit factor 1.19.
+- MNQ with $500 risk and "Skip the trade": 984 trades, +$38,694, worst drop $2,715.
+- Recent NQ results are inflated in size, because one mini often risks more than $1,500.
+- The script itself, run in a Pine emulator on 2026 MNQ prices, matched this test on all 150 trades.
+- TradingView's own report for Jun 30 - Dec 30, 2026 showed 70 trades, 50% win, +$5,725. Starting this test cold on the same dates gives
+  69 to 71 trades, 51% win and +$4,262 to +$5,015. With earlier history loaded, the momentum filter is active from day one and it is 60 trades, +$8,841.
+
 ## Nasdaq results (current default: momentum + ATR filters)
 $1,500 risk per trade on $100,000.
 
@@ -88,7 +124,7 @@ $1,500 risk per trade on $100,000.
 | Feb 2024 - Dec 2026, QQQ hourly, 9:30-10:30 range, no fees | 262 | 58% | +$21,054 | $7,175 |
 | Oct 19 - Dec 29, 2026, MNQ, fees included (ATR filter had no data yet) | 38 | 53% | +$4,717 | $5,239 |
 
-- Every year from 2011 to 2020 was positive, and so were 2024, 2025 and 2026. 2005-2010 lost money overall.
+- On these index prices, with fees scaled to the price level, every year from 2011 to 2020 was positive. On real futures prices with real fees, 2013, 2014 and 2016 were small losers (see the futures test above).
 - Nothing tested here covers June 2020 to January 2024.
 - Turning the volume filter off was decided from the 2005-2020 results above, so those rows flatter it slightly.
 - The longest losing streak was 16 trades in a row.
