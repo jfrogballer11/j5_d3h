@@ -23,8 +23,8 @@ There are no settings: the rules are fixed near the top of `quant_orb.pine`.
 
 On the chart: yellow candle = breakout signal, green box = profit zone, red box = risk zone, dark lines = overnight high and low.
 
-**Results further down marked "Hold for the day", and all older tests, came from an earlier version with settings** (last in commit
-`2e033d3`). It used the other side of the range as the stop and held until the target, the stop or 4:45 pm.
+**Results further down marked "Hold for the day", and all older tests, came from the hold-for-the-day script,
+`quant_orb_day.pine`**, or earlier versions of it. It used the other side of the range as the stop and held until the target, the stop or 4:45 pm.
 
 ## Install
 Do this once in a browser at tradingview.com (the phone app can't edit Pine scripts):
