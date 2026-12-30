@@ -9,8 +9,6 @@
 //   5. Time    - out after 60 minutes at most; no new trades after 11:30 am
 //   6. Filters - skips weak breakouts and unusually quiet markets
 //   7. Size    - $500 risk per trade; skipped if one contract risks more
-// Drawn as a guide only (they do not change the trades): blue breakout lines at the range high and low,
-// and trend lines through the last two swing highs (red, falling) or swing lows (green, rising).
 // There is nothing to set up. This is a strategy(), so the Strategy Report tab shows its past results.
 strategy("Quant ORB", shorttitle = "QORB", overlay = true, initial_capital = 100000,
      commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1,
@@ -34,9 +32,6 @@ float  atrMin    = 0.8      // skip when daily ATR is below this x its 50-day av
 color  goldCol   = #f7d23e
 color  upCol     = #4caf50
 color  dnCol     = #ef5350
-color  brkCol    = #2962ff
-int    trendLen  = 12       // candles on each side that make a swing high or low
-int    trendMax  = 150      // the two swings can be this many candles apart
 
 chartSec = timeframe.in_seconds()
 if not timeframe.isintraday or chartSec < 60 or chartSec > 3600
@@ -140,73 +135,6 @@ if newRange
 
 // The day is live from the range until the flat time, on that same date only
 dayLive = not na(rHi) and rDay == today and closeMin > rsMin and closeMin <= flatMin
-
-// ---------------- Breakout lines (range high and low, until 11:30) ----------------
-var line  brkHi = na
-var line  brkLo = na
-var label brkHiLab = na
-var label brkLoLab = na
-if newRange
-    brkHi := line.new(bar_index, rHi, bar_index + 1, rHi, color = brkCol, width = 2)
-    brkLo := line.new(bar_index, rLo, bar_index + 1, rLo, color = brkCol, width = 2)
-    brkHiLab := label.new(bar_index, rHi, "", style = label.style_label_right, color = color.new(brkCol, 100), textcolor = brkCol, size = size.small)
-    brkLoLab := label.new(bar_index, rLo, "", style = label.style_label_right, color = color.new(brkCol, 100), textcolor = brkCol, size = size.small)
-if dayLive and closeMin <= math.max(cutoffMin, reMin + 15)
-    line.set_y1(brkHi, rHi)
-    line.set_xy2(brkHi, bar_index + 1, rHi)
-    line.set_y1(brkLo, rLo)
-    line.set_xy2(brkLo, bar_index + 1, rLo)
-    label.set_y(brkHiLab, rHi)
-    label.set_y(brkLoLab, rLo)
-    label.set_text(brkHiLab, "Breakout high: " + str.tostring(rHi, format.mintick))
-    label.set_text(brkLoLab, "Breakout low: " + str.tostring(rLo, format.mintick))
-
-// ---------------- Trend lines ----------------
-var float lastPH = na
-var int   lastPHx = na
-var float lastPL = na
-var int   lastPLx = na
-var line  dnTrend = na
-var line  upTrend = na
-var bool  dnOn = false      // still being extended (price has not closed through it)
-var bool  upOn = false
-f_lineAt(int x1, float y1, int x2, float y2, int x) => y1 + (y2 - y1) / (x2 - x1) * (x - x1)
-f_holds(int x1, float y1, int x2, float y2, int dir) =>
-    bool ok = true
-    for i = 0 to trendLen - 1
-        if dir * (close[i] - f_lineAt(x1, y1, x2, y2, bar_index - i)) < 0
-            ok := false
-    ok
-ph = ta.pivothigh(high, trendLen, trendLen)
-pl = ta.pivotlow(low, trendLen, trendLen)
-px = bar_index - trendLen
-if dnOn
-    y = f_lineAt(line.get_x1(dnTrend), line.get_y1(dnTrend), line.get_x2(dnTrend), line.get_y2(dnTrend), bar_index)
-    line.set_xy2(dnTrend, bar_index, y)
-    dnOn := close <= y
-if upOn
-    y = f_lineAt(line.get_x1(upTrend), line.get_y1(upTrend), line.get_x2(upTrend), line.get_y2(upTrend), bar_index)
-    line.set_xy2(upTrend, bar_index, y)
-    upOn := close >= y
-if not na(ph)
-    if not na(lastPH) and ph < lastPH and px - lastPHx <= trendMax
-        if f_holds(lastPHx, lastPH, px, ph, -1)
-            if dnOn
-                line.delete(dnTrend)
-            dnTrend := line.new(lastPHx, lastPH, bar_index, f_lineAt(lastPHx, lastPH, px, ph, bar_index), color = #d32f2f, width = 2)
-            dnOn := true
-    lastPH := ph
-    lastPHx := px
-if not na(pl)
-    if not na(lastPL) and pl > lastPL and px - lastPLx <= trendMax
-        if f_holds(lastPLx, lastPL, px, pl, 1)
-            if upOn
-                line.delete(upTrend)
-            upTrend := line.new(lastPLx, lastPL, bar_index, f_lineAt(lastPLx, lastPL, px, pl, bar_index), color = #2e7d32, width = 2)
-            upOn := true
-    lastPL := pl
-    lastPLx := px
-
 // ---------------- Filters ----------------
 f_atrRegime() =>
     a = ta.atr(14)

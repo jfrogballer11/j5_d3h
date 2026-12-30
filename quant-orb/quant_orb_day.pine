@@ -8,6 +8,7 @@
 //   5. Exit    - anything still open is closed before the session ends
 // Set up for Nasdaq futures, MNQ1! (Micro) and NQ1! (E-mini), on any chart from 1 minute to 1 hour (signals come from 15-minute candles on all of them). It runs on other markets, but it lost money on the S&P 500 in testing.
 // Default size: MNQ at $500 risk per trade; days when one contract risks more than that are skipped. NQ needs a much higher risk setting.
+// Times shown on the chart are Central.
 // This is a strategy(), so the Strategy Report tab shows its past results.
 strategy("Quant ORB", shorttitle = "QORB", overlay = true, initial_capital = 100000,
      commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1,
@@ -57,6 +58,8 @@ showTable = input.bool(false, "Info table", group = grpD)
 goldCol   = input.color(#f7d23e, "Signal candle", group = grpD)
 upCol     = input.color(#4caf50, "Profit zone", group = grpD)
 dnCol     = input.color(#ef5350, "Risk zone", group = grpD)
+
+string showTz   = "America/Chicago"    // times shown on the chart; the rules use the time zone above
 
 chartSec = timeframe.in_seconds()
 if not timeframe.isintraday or chartSec < 60 or chartSec > 3600
@@ -273,6 +276,7 @@ var bool  tBE = false
 var float tBest = na        // furthest price in the trade's favor
 var int   tBar = na
 var int   tClosedBefore = 0
+var string lastSig = "none yet"
 var box   profitBox = na
 var box   riskBox = na
 var line  targetLine = na
@@ -284,8 +288,8 @@ var label targetLab = na
 f_target(float entry, float stop, int dir) =>
     math.round_to_mintick(entry + dir * math.abs(entry - stop) * targetR)
 
-f_tag(int x, float y, string txt) =>
-    label.new(x, y, txt, style = label.style_label_left, color = #2a2e39, textcolor = color.white, size = size.small)
+f_tag(int x, float y, string txt, color c) =>
+    label.new(x, y, txt, style = label.style_label_left, color = c, textcolor = color.white, size = size.normal)
 
 f_px(string name, float p) => name + ": " + str.tostring(p, format.mintick)
 
@@ -312,25 +316,30 @@ if tDir != 0 and showBoxes
         // opened and closed inside one candle: take the real fill from the trade list
         tEntry := strategy.closedtrades.entry_price(strategy.closedtrades - 1)
         tTarget := f_target(tEntry, tInitStop, tDir)
+    tRight = math.max(bar_index, tBar + 8)     // keeps very short trades wide enough to see
     box.set_top(profitBox, math.max(tEntry, tTarget))
     box.set_bottom(profitBox, math.min(tEntry, tTarget))
     box.set_top(riskBox, math.max(tEntry, tStop))
     box.set_bottom(riskBox, math.min(tEntry, tStop))
-    box.set_right(profitBox, bar_index)
-    box.set_right(riskBox, bar_index)
+    box.set_right(profitBox, tRight)
+    box.set_right(riskBox, tRight)
     line.set_xy1(targetLine, tBar, tTarget)
-    line.set_xy2(targetLine, bar_index, tTarget)
+    line.set_xy2(targetLine, tRight, tTarget)
     line.set_xy1(stopLine, tBar, tStop)
-    line.set_xy2(stopLine, bar_index, tStop)
-    label.set_xy(entryLab, bar_index, tEntry)
-    label.set_xy(stopLab, bar_index, tStop)
-    label.set_xy(targetLab, bar_index, tTarget)
+    line.set_xy2(stopLine, tRight, tStop)
+    label.set_xy(entryLab, tRight, tEntry)
+    label.set_xy(stopLab, tRight, tStop)
+    label.set_xy(targetLab, tRight, tTarget)
     label.set_text(entryLab, tBE ? "" : f_px("Entry", tEntry))
-    label.set_text(stopLab, f_px("Stop", tStop))
-    label.set_text(targetLab, f_px("Target", tTarget))
+    label.set_text(stopLab, f_px(tBE ? "Stop moved to entry" : "Stop", tStop))
+    label.set_text(targetLab, f_px("Take profit", tTarget))
     if tBE
         label.set_color(entryLab, color.new(color.gray, 100))
 if justClosed
+    if showBoxes and strategy.closedtrades > 0
+        n = strategy.closedtrades - 1
+        won = strategy.closedtrades.profit(n)
+        label.new(strategy.closedtrades.exit_bar_index(n), strategy.closedtrades.exit_price(n), "EXIT " + str.tostring(strategy.closedtrades.exit_price(n), format.mintick) + "  " + (won >= 0 ? "+$" : "-$") + str.tostring(math.abs(won), "#"), style = tDir == 1 ? label.style_label_down : label.style_label_up, color = won >= 0 ? #2e7d32 : #d32f2f, textcolor = color.white, size = size.normal)
     tDir := 0
 
 // New entry
@@ -352,16 +361,18 @@ if goLong or goShort
         strategy.entry("Short", strategy.short, qty = sigQty)
         strategy.exit("Short Exit", "Short", stop = tStop, limit = tTarget)
     if showBoxes
-        profitBox := box.new(bar_index, math.max(tEntry, tTarget), bar_index + 1, math.min(tEntry, tTarget), border_color = na, bgcolor = color.new(upCol, 82))
-        riskBox := box.new(bar_index, math.max(tEntry, tStop), bar_index + 1, math.min(tEntry, tStop), border_color = na, bgcolor = color.new(dnCol, 80))
+        profitBox := box.new(bar_index, math.max(tEntry, tTarget), bar_index + 1, math.min(tEntry, tTarget), border_color = upCol, bgcolor = color.new(upCol, 70))
+        riskBox := box.new(bar_index, math.max(tEntry, tStop), bar_index + 1, math.min(tEntry, tStop), border_color = dnCol, bgcolor = color.new(dnCol, 70))
         targetLine := line.new(bar_index, tTarget, bar_index + 1, tTarget, color = color.new(inkCol, 30))
         stopLine := line.new(bar_index, tStop, bar_index + 1, tStop, color = color.new(inkCol, 30))
-        entryLab := f_tag(bar_index + 1, tEntry, f_px("Entry", tEntry))
-        stopLab := f_tag(bar_index + 1, tStop, f_px("Stop", tStop))
-        targetLab := f_tag(bar_index + 1, tTarget, f_px("Target", tTarget))
+        entryLab := f_tag(bar_index + 1, tEntry, f_px("Entry", tEntry), #2962ff)
+        stopLab := f_tag(bar_index + 1, tStop, f_px("Stop", tStop), #d32f2f)
+        targetLab := f_tag(bar_index + 1, tTarget, f_px("Take profit", tTarget), #2e7d32)
+        lastSig := (goLong ? "LONG " : "SHORT ") + str.format_time(time_close, "MMM d, h:mm a", showTz)
+        label.new(bar_index, goLong ? low : high, (goLong ? "LONG " : "SHORT ") + str.tostring(sigQty), style = goLong ? label.style_label_up : label.style_label_down, color = goldCol, textcolor = color.black, size = size.normal)
     alert("QORB " + (goLong ? "LONG " : "SHORT ") + syminfo.ticker + " x" + str.tostring(sigQty) + " | entry ~" +
          str.tostring(tEntry, format.mintick) + " | stop " + str.tostring(tStop, format.mintick) +
-         " | target " + str.tostring(tTarget, format.mintick) +
+         " | take profit " + str.tostring(tTarget, format.mintick) +
          (isNas ? " | fits your risk: " + f_sizes(sigRisk) : ""), alert.freq_once_per_bar_close)
 
 // Close before the session ends. Also catches early-close days and charts that stop at 4 pm.
@@ -374,12 +385,12 @@ plotshape(showSkip and rawLong and not goLong, "Filtered long", shape.xcross, lo
 plotshape(showSkip and rawShort and not goShort, "Filtered short", shape.xcross, location.belowbar, color.gray, size = size.tiny)
 
 // ---------------- Info table ----------------
-var table tb = table.new(position.top_right, 2, 12, bgcolor = color.new(#131722, 10), border_width = 1)
+var table tb = table.new(position.bottom_right, 2, 12, bgcolor = color.new(#131722, 10), border_width = 1)
 f_row(int r, string a, string b, color c) =>
     table.cell(tb, 0, r, a, text_color = color.silver, text_size = size.small, text_halign = text.align_left)
     table.cell(tb, 1, r, b, text_color = c, text_size = size.small, text_halign = text.align_left)
 
-if showTable and barstate.islast
+if showTable and (barstate.islast or barstate.islastconfirmedhistory)
     status = tDir == 1 ? "LONG" : tDir == -1 ? "SHORT" : inRange ? "Building range" : dayLive and closeMin <= cutoffMin and flat and (longOk or shortOk) ? "Waiting for breakout" : "No trade now"
     f_row(0, "Status", status, tDir == 1 ? upCol : tDir == -1 ? dnCol : color.white)
     f_row(1, "Range high", na(rHi) ? "-" : str.tostring(rHi, format.mintick), goldCol)
@@ -396,3 +407,23 @@ if showTable and barstate.islast
         f_row(11, "Fits your risk", na(rangeW) ? "-" : f_sizes(tDir != 0 ? math.abs(tEntry - tInitStop) : rangeW * stopPct / 100), color.white)
     f_row(9, "Signals from", own ? "this chart" : "15-minute candles", color.white)
     f_row(7, "Risk / trade", "$" + str.tostring(riskUsd), color.white)
+
+// ---------------- What to do now (top right) ----------------
+var table nowTb = table.new(position.top_right, 1, 5, bgcolor = #1e222d, border_width = 1)
+f_ct(int m) =>     // New York clock minutes shown as Central
+    int c = m - 60
+    str.tostring((math.floor(c / 60) + 11) % 12 + 1) + ":" + str.tostring(c % 60, "00") + (c >= 720 ? " pm" : " am")
+f_now(int row, string txt, color c) =>
+    table.cell(nowTb, 0, row, txt, text_color = c, text_size = size.normal, text_halign = text.align_left)
+// A strategy skips the unfinished live candle, so also draw on the last finished one when the chart loads
+if barstate.islast or barstate.islastconfirmedhistory
+    table.clear(nowTb, 0, 0, 0, 4)
+    if tDir != 0
+        f_now(0, (tDir == 1 ? "LONG (buy) " : "SHORT (sell) ") + str.tostring(flat ? sigQty : math.abs(strategy.position_size)), goldCol)
+        f_now(1, f_px("Entry", tEntry), color.white)
+        f_now(2, f_px("Stop", tStop), #ff8a80)
+        f_now(3, f_px("Take profit", tTarget), #a5d6a7)
+        f_now(4, "Get out by " + f_ct(flatMin) + " Central", color.white)
+    else
+        f_now(0, dayLive and closeMin < cutoffMin and (longOk or shortOk) ? "Waiting for a yellow candle" : "No trade now. Look " + f_ct(reMin + 15) + "-" + f_ct(cutoffMin) + " Central", color.white)
+        f_now(1, "Last signal: " + lastSig, goldCol)
