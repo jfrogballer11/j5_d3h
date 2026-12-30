@@ -125,7 +125,7 @@ $1,500 risk per trade on $100,000.
 | Oct 19 - Dec 29, 2026, MNQ, fees included (ATR filter had no data yet) | 38 | 53% | +$4,717 | $5,239 |
 
 - On these index prices, with fees scaled to the price level, every year from 2011 to 2020 was positive. On real futures prices with real fees, 2013, 2014 and 2016 were small losers (see the futures test above).
-- Nothing tested here covers June 2020 to January 2024.
+- These rows skip June 2020 to January 2024; the futures test above covers it.
 - Turning the volume filter off was decided from the 2005-2020 results above, so those rows flatter it slightly.
 - The longest losing streak was 16 trades in a row.
 - One MNQ contract recently risked about $390 on a typical day and up to $1,390.
