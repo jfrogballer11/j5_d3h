@@ -35,11 +35,15 @@ holdR = input.int(60, "Longest trade in minutes (0 = until the close)", minval =
 gC = "Look"
 goldCol  = input.color(#f7d23e, "Breakout candle", group = gC)
 revCol   = input.color(#ff9800, "Reversal candle", group = gC)
-upCol    = input.color(#089981, "Long / profit", group = gC)
-dnCol    = input.color(#f23645, "Short / loss", group = gC)
-grayCol  = input.color(#787b86, "Other text and lines", group = gC)
-boxFade  = input.int(92, "Box see-through %", minval = 0, maxval = 100, group = gC)
-tagSize  = input.string("Small", "Text size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], group = gC)
+upCol    = input.color(#4caf50, "Profit box", group = gC)
+dnCol    = input.color(#ef5350, "Risk box", group = gC)
+entryCol = input.color(#2962ff, "Entry tag", group = gC)
+tpCol    = input.color(#2e7d32, "Take profit tag and winning exit", group = gC)
+stopCol  = input.color(#d32f2f, "Stop tag and losing exit", group = gC)
+tagText  = input.color(#ffffff, "Tag text", group = gC)
+grayCol  = input.color(#787b86, "Overnight lines", group = gC)
+boxFade  = input.int(78, "Box see-through %", minval = 0, maxval = 100, group = gC)
+tagSize  = input.string("Normal", "Text size", options = ["Tiny", "Small", "Normal", "Large", "Huge"], group = gC)
 onWidth  = input.int(1, "Overnight line width", minval = 1, maxval = 6, group = gC)
 tbPos    = input.string("Top right", "Info box place", options = ["Top right", "Top left", "Top center", "Bottom right", "Bottom left", "Bottom center"], group = gC)
 
@@ -110,8 +114,8 @@ var line  onLoLine = na
 if onStart
     onHi := na
     onLo := na
-    onHiLine := line.new(bar_index, high, bar_index + 1, high, color = grayCol, width = onWidth, style = line.style_dotted)
-    onLoLine := line.new(bar_index, low, bar_index + 1, low, color = grayCol, width = onWidth, style = line.style_dotted)
+    onHiLine := line.new(bar_index, high, bar_index + 1, high, color = grayCol, width = onWidth, style = line.style_solid)
+    onLoLine := line.new(bar_index, low, bar_index + 1, low, color = grayCol, width = onWidth, style = line.style_solid)
 if overnight
     if na(onHi) or high > onHi
         onHi := high
@@ -275,23 +279,19 @@ if newRange
     pokeHi := na
     pokeLo := na
 
-f_px(string name, float p) => name + " " + str.tostring(p, format.mintick)
+f_px(string name, float p) => name + ": " + str.tostring(p, format.mintick)
 f_target(Trade t, float entry, float stop, int dir) =>
     math.round_to_mintick(entry + dir * math.abs(entry - stop) * t.rr)
 f_tag(int x, float y, string txt, color c) =>
-    label.new(x, y, txt, style = label.style_label_left, color = color.new(c, 100), textcolor = c, size = f_size_(tagSize))
+    label.new(x, y, txt, style = label.style_label_left, color = c, textcolor = tagText, size = f_size_(tagSize))
 
-// Trade is over: show the profit or loss and clear the price text
+// Trade is over: show the profit or loss
 f_finish(Trade t, float xp) =>
     float won = (t.dir * (xp - t.entry) * syminfo.pointvalue - 2 * fee) * t.qty
-    color wl = won >= 0 ? upCol : dnCol
     int right = math.max(bar_index, t.bar + boxMin)
     box.set_right(t.profitBox, right)
     box.set_right(t.riskBox, right)
-    label.new(bar_index, t.dir == 1 ? high : low, (won >= 0 ? "+$" : "-$") + str.tostring(math.abs(won), "#"), style = t.dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(wl, 100), textcolor = wl, size = f_size_(tagSize), tooltip = t.name + (t.dir == 1 ? " long " : " short ") + str.tostring(t.qty) + ", in " + str.tostring(t.entry, format.mintick) + ", out " + str.tostring(xp, format.mintick))
-    label.delete(t.entryLab)
-    label.delete(t.stopLab)
-    label.delete(t.targetLab)
+    label.new(bar_index, xp, str.upper(t.name) + " EXIT " + str.tostring(xp, format.mintick) + "  " + (won >= 0 ? "+$" : "-$") + str.tostring(math.abs(won), "#"), style = t.dir == 1 ? label.style_label_down : label.style_label_up, color = won >= 0 ? tpCol : stopCol, textcolor = tagText, size = f_size_(tagSize), tooltip = t.name + (t.dir == 1 ? " long " : " short ") + str.tostring(t.qty) + ", in " + str.tostring(t.entry, format.mintick) + ", out " + str.tostring(xp, format.mintick))
     t.dir := 0
     true
 
@@ -395,10 +395,10 @@ f_manage(Trade t) =>
         label.set_xy(t.stopLab, right, t.stop)
         label.set_xy(t.targetLab, right, t.target)
         label.set_text(t.entryLab, t.be ? "" : f_px("Entry", t.entry))
-        label.set_text(t.stopLab, t.name + (t.be ? " stop at entry " : " stop ") + str.tostring(t.stop, format.mintick))
-        label.set_text(t.targetLab, f_px(t.name + " target", t.target))
+        label.set_text(t.stopLab, t.name + (t.be ? " stop moved to entry: " : " stop: ") + str.tostring(t.stop, format.mintick))
+        label.set_text(t.targetLab, f_px(t.name + " take profit", t.target))
         if t.be
-            label.set_color(t.entryLab, color.new(grayCol, 100))
+            label.set_color(t.entryLab, color.new(color.gray, 100))
     true
 
 f_enter(Trade t, int dir, float qty, float stop) =>
@@ -416,11 +416,11 @@ f_enter(Trade t, int dir, float qty, float stop) =>
             t.longDone := true
         else
             t.shortDone := true
-        t.profitBox := box.new(bar_index, math.max(t.entry, t.target), bar_index + 1, math.min(t.entry, t.target), border_color = color.new(upCol, 100), bgcolor = color.new(upCol, boxFade))
-        t.riskBox := box.new(bar_index, math.max(t.entry, t.stop), bar_index + 1, math.min(t.entry, t.stop), border_color = color.new(dnCol, 100), bgcolor = color.new(dnCol, boxFade))
-        t.entryLab := f_tag(bar_index + 1, t.entry, f_px("Entry", t.entry), grayCol)
-        t.stopLab := f_tag(bar_index + 1, t.stop, f_px(t.name + " stop", t.stop), dnCol)
-        t.targetLab := f_tag(bar_index + 1, t.target, f_px(t.name + " target", t.target), upCol)
+        t.profitBox := box.new(bar_index, math.max(t.entry, t.target), bar_index + 1, math.min(t.entry, t.target), border_color = upCol, bgcolor = color.new(upCol, boxFade))
+        t.riskBox := box.new(bar_index, math.max(t.entry, t.stop), bar_index + 1, math.min(t.entry, t.stop), border_color = dnCol, bgcolor = color.new(dnCol, boxFade))
+        t.entryLab := f_tag(bar_index + 1, t.entry, f_px("Entry", t.entry), entryCol)
+        t.stopLab := f_tag(bar_index + 1, t.stop, f_px(t.name + " stop", t.stop), stopCol)
+        t.targetLab := f_tag(bar_index + 1, t.target, f_px(t.name + " take profit", t.target), tpCol)
         alert("QORB " + str.upper(t.name) + (dir == 1 ? " LONG " : " SHORT ") + syminfo.ticker + " x" + str.tostring(qty) + " | entry ~" +
              str.tostring(t.entry, format.mintick) + " | stop " + str.tostring(t.stop, format.mintick) +
              " | take profit " + str.tostring(t.target, format.mintick), alert.freq_all)
@@ -446,46 +446,41 @@ f_timeOut(day, freeD)
 f_timeOut(rev, freeR or ((sizeS > 0 or sizeD > 0) and sideR == -brk))
 
 signal = sizeS > 0 or sizeD > 0
-f_mark(int dir, string tip) =>
-    color c = dir == 1 ? upCol : dnCol
-    label.new(bar_index, dir == 1 ? low : high, dir == 1 ? "Long" : "Short", style = dir == 1 ? label.style_label_up : label.style_label_down, color = color.new(c, 100), textcolor = c, size = f_size_(tagSize), tooltip = tip)
-f_when(string what) => what + ", " + str.format_time(time_close, "MMM d h:mm a", showTz)
+f_when(string what) => what + " " + str.format_time(time_close, "MMM d, h:mm a", showTz)
+f_mark(int dir, string txt, color c) =>
+    label.new(bar_index, dir == 1 ? low : high, txt, style = dir == 1 ? label.style_label_up : label.style_label_down, color = c, textcolor = color.black, size = f_size_(tagSize))
 var string lastSig = "none yet"
 if signal
-    lastSig := f_when(brk == 1 ? "long" : "short")
-    f_mark(brk, (sizeS > 0 ? "Scalp " + str.tostring(sizeS) + "  " : "") + (sizeD > 0 ? "Breakout " + str.tostring(sizeD) : ""))
+    lastSig := f_when(brk == 1 ? "LONG" : "SHORT")
+    f_mark(brk, (brk == 1 ? "LONG" : "SHORT") + (sizeS > 0 ? "\nScalp " + str.tostring(sizeS) : "") + (sizeD > 0 ? "\nBreakout " + str.tostring(sizeD) : ""), goldCol)
 if sizeR > 0
-    lastSig := f_when(revDir == 1 ? "reversal long" : "reversal short")
-    f_mark(revDir, "Reversal " + str.tostring(sizeR))
+    lastSig := f_when(revDir == 1 ? "REVERSAL LONG" : "REVERSAL SHORT")
+    f_mark(revDir, "REVERSAL\n" + (revDir == 1 ? "LONG " : "SHORT ") + str.tostring(sizeR), revCol)
 barcolor(signal ? goldCol : sizeR > 0 ? revCol : na, title = "Signal candle")
 
 // Info box
-var table tb = table.new(tbPos == "Top left" ? position.top_left : tbPos == "Top center" ? position.top_center : tbPos == "Bottom right" ? position.bottom_right : tbPos == "Bottom left" ? position.bottom_left : tbPos == "Bottom center" ? position.bottom_center : position.top_right, 5, 4)
+var table tb = table.new(tbPos == "Top left" ? position.top_left : tbPos == "Top center" ? position.top_center : tbPos == "Bottom right" ? position.bottom_right : tbPos == "Bottom left" ? position.bottom_left : tbPos == "Bottom center" ? position.bottom_center : position.top_right, 3, 5, bgcolor = #1e222d, border_width = 1)
 f_cell(int col, int row, string txt, color c) =>
     table.cell(tb, col, row, txt, text_color = c, text_size = f_size_(tagSize), text_halign = text.align_left)
 f_ct(int m) =>     // New York clock minutes shown as Central
     int c = m - 60
     str.tostring((math.floor(c / 60) + 11) % 12 + 1) + ":" + str.tostring(c % 60, "00") + (c >= 720 ? " pm" : " am")
-f_show(Trade t, int row) =>
+f_show(Trade t, int col) =>
     if t.dir != 0
-        f_cell(0, row, t.name + (t.dir == 1 ? " long " : " short ") + str.tostring(t.qty), t.dir == 1 ? upCol : dnCol)
-        f_cell(1, row, str.tostring(t.entry, format.mintick), grayCol)
-        f_cell(2, row, str.tostring(t.stop, format.mintick), grayCol)
-        f_cell(3, row, str.tostring(t.target, format.mintick), grayCol)
-        f_cell(4, row, f_ct(t.maxMin > 0 ? math.min(t.startMin + t.maxMin, flatMin) : flatMin), grayCol)
+        f_cell(col, 0, str.upper(t.name) + (t.dir == 1 ? " LONG (buy) " : " SHORT (sell) ") + str.tostring(t.qty), goldCol)
+        f_cell(col, 1, f_px("Entry", t.entry), color.white)
+        f_cell(col, 2, f_px("Stop", t.stop), #ff8a80)
+        f_cell(col, 3, f_px("Take profit", t.target), #a5d6a7)
+        f_cell(col, 4, "Get out by " + f_ct(t.maxMin > 0 ? math.min(t.startMin + t.maxMin, flatMin) : flatMin) + " Central", color.white)
     true
 if barstate.islast
-    table.clear(tb, 0, 0, 4, 3)
+    table.clear(tb, 0, 0, 2, 4)
     if scalp.dir != 0 or day.dir != 0 or rev.dir != 0
-        f_cell(1, 0, "Entry", grayCol)
-        f_cell(2, 0, "Stop", grayCol)
-        f_cell(3, 0, "Target", grayCol)
-        f_cell(4, 0, "Out by", grayCol)
-        f_show(day, 1)
-        f_show(scalp, 2)
-        f_show(rev, 3)
+        f_show(day, 0)
+        f_show(scalp, 1)
+        f_show(rev, 2)
     else
-        f_cell(0, 0, dayLive and closeMin < lastLook ? "Watching until " + f_ct(lastLook) : "Next look " + f_ct(reMin + 15), grayCol)
-        f_cell(0, 1, "Last: " + lastSig, grayCol)
+        f_cell(0, 0, dayLive and closeMin < lastLook ? (riskR > 0 and closeMin < endMinR ? "Waiting for a yellow or orange candle" : "Waiting for a yellow candle") : "No trade now. Look " + f_ct(reMin + 15) + "-" + f_ct(lastLook) + " Central", color.white)
+        f_cell(0, 1, "Last signal: " + lastSig, goldCol)
         if dayLive and gapDir != 0
-            f_cell(0, 2, gapDir == 1 ? "Opened up: long breakouts only" : "Opened down: short breakouts only", grayCol)
+            f_cell(0, 2, gapDir == 1 ? "Opened up: long breakouts only" : "Opened down: short breakouts only", color.white)
