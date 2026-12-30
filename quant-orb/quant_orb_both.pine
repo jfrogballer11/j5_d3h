@@ -7,6 +7,7 @@
 //   SCALP    - same yellow candle. Stop at its far end, take profit 1.25R, out after 60 minutes, no new trades after 11:30 am
 //   REVERSAL - price pokes outside the range, then a candle closes back INSIDE (orange). Trades the other way. Stop just past the
 //              furthest price, take profit 2R, out after 60 minutes, no new trades after 11:30 am, always 1 contract
+// Scalps and reversals also need rising volume (PVO, from the Kalshi 15m Confluence script).
 // Breakouts and scalps skip weak breakouts and move the stop to entry after +1R. All skip very quiet markets.
 // A reversal is skipped while a breakout or scalp is open the other way; a new breakout closes a reversal that is in its way.
 // Breakouts and scalps each risk up to $500, so several trades open at once can risk MORE THAN $1,000.
@@ -26,6 +27,7 @@ stopB  = input.string("Other side of range", "Stop", options = ["Other side of r
 rrB    = input.float(1.25, "Take profit (x the risk)", minval = 0.1, step = 0.25, group = gB)
 beB    = input.bool(true, "Move stop to entry", inline = "be", group = gB)
 beRB   = input.float(1.0, "after (x the risk)", minval = 0.1, step = 0.25, inline = "be", group = gB)
+volB   = input.bool(false, "Only when volume is rising", group = gB, tooltip = "The volume check (PVO 6 / 13 / 5) from the Kalshi 15m Confluence indicator, on 15-minute candles.")
 endB   = input.string("14:30", "No new trades after (Central)", options = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00"], group = gB)
 holdB  = input.int(0, "Longest trade in minutes (0 = until the close)", minval = 0, step = 5, group = gB)
 
@@ -38,6 +40,7 @@ stopS  = input.string("Signal candle", "Stop", options = ["Other side of range",
 rrS    = input.float(1.25, "Take profit (x the risk)", minval = 0.1, step = 0.25, group = gS)
 beS    = input.bool(true, "Move stop to entry", inline = "be", group = gS)
 beRS   = input.float(1.0, "after (x the risk)", minval = 0.1, step = 0.25, inline = "be", group = gS)
+volS   = input.bool(true, "Only when volume is rising", group = gS, tooltip = "The volume check (PVO 6 / 13 / 5) from the Kalshi 15m Confluence indicator, on 15-minute candles.")
 endS   = input.string("10:30", "No new trades after (Central)", options = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00"], group = gS)
 holdS  = input.int(60, "Longest trade in minutes (0 = until the close)", minval = 0, step = 5, group = gS)
 
@@ -50,6 +53,7 @@ roomR  = input.int(1, "Stop: ticks past the furthest price", minval = 0, group =
 rrR    = input.float(2.0, "Take profit (x the risk)", minval = 0.1, step = 0.25, group = gR)
 beR    = input.bool(false, "Move stop to entry", inline = "be", group = gR)
 beRR   = input.float(1.0, "after (x the risk)", minval = 0.1, step = 0.25, inline = "be", group = gR)
+volR   = input.bool(true, "Only when volume is rising", group = gR, tooltip = "The volume check (PVO 6 / 13 / 5) from the Kalshi 15m Confluence indicator, on 15-minute candles.")
 endR   = input.string("10:30", "No new trades after (Central)", options = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00"], group = gR)
 holdR  = input.int(60, "Longest trade in minutes (0 = until the close)", minval = 0, step = 5, group = gR)
 
@@ -317,6 +321,13 @@ f_normalMove() =>
     avg
 use15 = chartSec <= 900
 avg15 = request.security(syminfo.tickerid, use15 ? "15" : timeframe.period, f_normalMove())
+// Rising volume: PVO above zero and above its signal line, on 15-minute candles (idea from the Kalshi 15m Confluence script)
+f_pvoUp() =>
+    float slow = ta.ema(volume, 13)
+    float pvo = slow > 0 ? 100 * (ta.ema(volume, 6) - slow) / slow : na
+    float sig = ta.ema(pvo, 5)
+    na(sig) ? 1 : pvo > 0 and pvo > sig ? 1 : 0
+volUp = request.security(syminfo.tickerid, use15 ? "15" : timeframe.period, f_pvoUp()) == 1
 var moves = map.new<int, Slot>()
 float momUp = na
 float momDn = na
@@ -354,6 +365,7 @@ type Trade
     string side                     // Both, Long only or Short only
     float  riskUsd
     int    fixedQty                 // 0 = as many as the risk allows
+    bool   needVol                  // only when volume is rising
     bool   longDone = false
     bool   shortDone = false
     int    dir = 0                  // direction being managed, 0 = none
@@ -372,9 +384,9 @@ type Trade
     label  stopLab = na
     label  targetLab = na
 
-var Trade scalp = Trade.new("Scalp", endMinS, holdS, stopS == "Other side of range", rrS, beS, beRS, onS, dirS, riskS, qtyS)
-var Trade day   = Trade.new("Breakout", endMinB, holdB, stopB == "Other side of range", rrB, beB, beRB, onB, dirB, riskB, qtyB)
-var Trade rev   = Trade.new("Reversal", endMinR, holdR, false, rrR, beR, beRR, onR, dirR, riskR, qtyR)
+var Trade scalp = Trade.new("Scalp", endMinS, holdS, stopS == "Other side of range", rrS, beS, beRS, onS, dirS, riskS, qtyS, volS)
+var Trade day   = Trade.new("Breakout", endMinB, holdB, stopB == "Other side of range", rrB, beB, beRB, onB, dirB, riskB, qtyB, volB)
+var Trade rev   = Trade.new("Reversal", endMinR, holdR, false, rrR, beR, beRR, onR, dirR, riskR, qtyR, volR)
 var float pokeHi = na       // furthest price since the range high was passed, na = not passed
 var float pokeLo = na
 if newRange
@@ -433,7 +445,7 @@ f_size(Trade t, float stop) =>
 f_allowed(Trade t, int dir) => t.on and (t.side == "Both" or t.side == (dir == 1 ? "Long only" : "Short only"))
 // Contracts to trade now, 0 = no trade. Breakouts and scalps never hold opposite sides at once.
 f_signal(Trade t, bool free) =>
-    bool ok = brk != 0 and f_allowed(t, brk) and free and closeMin <= t.lastEntry and sideNow != -brk and not (brk == 1 ? t.longDone : t.shortDone)
+    bool ok = brk != 0 and f_allowed(t, brk) and (volUp or not t.needVol) and free and closeMin <= t.lastEntry and sideNow != -brk and not (brk == 1 ? t.longDone : t.shortDone)
     ok ? f_size(t, f_stop(t, brk)) : 0.0
 
 freeS = sideS == 0
@@ -459,7 +471,7 @@ if dayLive and checkBar
         pokeHi := na
     if backUp
         pokeLo := na
-revOk = revDir != 0 and f_allowed(rev, revDir) and canEnter and brk == 0 and freeR and closeMin <= rev.lastEntry and sideNow != -revDir and not (revDir == 1 ? rev.longDone : rev.shortDone) and revDir * (close - revStop) >= 2
+revOk = revDir != 0 and f_allowed(rev, revDir) and (volUp or not rev.needVol) and canEnter and brk == 0 and freeR and closeMin <= rev.lastEntry and sideNow != -revDir and not (revDir == 1 ? rev.longDone : rev.shortDone) and revDir * (close - revStop) >= 2
 sizeR  = revOk ? f_size(rev, revStop) : 0.0
 
 // ---------------- Trade management ----------------

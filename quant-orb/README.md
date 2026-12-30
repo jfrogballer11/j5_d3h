@@ -221,6 +221,7 @@ Each has its own position, stop and take profit. Every rule, size, line, color a
 - **Breakout** = the hold-for-the-day rules, **Scalp** = the scalper's rules (both on the yellow candle).
 - **Reversal** (orange candle): price goes outside the 9:30-9:45 range, then a 15-minute candle closes back inside. Trade the other way, stop one
   tick past the furthest price, take profit 2x the risk, 60 minutes at most, none after 11:30 am New York, 1 contract.
+- Scalps and reversals only trade when **volume is rising** (PVO 6/13/5 on 15-minute candles, from `kalshi-confluence/`). Can be switched off.
 - A reversal is skipped while a breakout or scalp is open the other way. A new breakout closes a reversal in its way.
 
 MNQ, May 2019 to Dec 2026, 1 contract each, fees and slippage included, worst drop by day (Python backtest):
@@ -228,11 +229,14 @@ MNQ, May 2019 to Dec 2026, 1 contract each, fees and slippage included, worst dr
 | | Trades | Win rate | Result | Worst drop |
 |---|---|---|---|---|
 | Breakout | 982 | 55% | +$23,532 | $1,869 |
-| Scalp | 861 | 51% | +$6,927 | $2,009 |
-| Reversal | 1,359 | 42% | +$6,620 | $2,628 |
-| All three | 3,202 | 48% | +$37,080 | $3,272 |
+| Scalp | 546 | 52% | +$7,258 | $2,331 |
+| Reversal | 942 | 43% | +$9,863 | $2,013 |
+| All three | 2,470 | 50% | +$40,654 | $2,275 |
+| All three, without the volume check | 3,202 | 48% | +$37,080 | $3,272 |
+
+The volume check helped scalps and reversals per trade in both 2019-2022 and 2023-2026. On breakouts it cut the profit, so it is off there. The
+SSL trend, 1-minute SSL direction and 1-minute PVO checks from the same indicator did not help enough to add.
 
 The reversal rule was the best of 160 versions on 2019-2022, and only 46 of the 160 made money in both 2019-2022 and 2023-2026. Its result is weak
-evidence. At $500 risk per trade instead of 1 contract, reversals made $5,968 with a $15,225 drop, so they default to 1 contract.
-Script and backtest had the same entries and sizes for 45 of 45 trades from Sept 10 to Oct 28, 2026; the script took 11 more because the short
-price sample had no history for the quiet-market filter. Emulator only, not TradingView.
+evidence. At $500 risk per trade instead of 1 contract, reversals had a $9,826 drop, so they default to 1 contract.
+Script and backtest had the same entries and sizes for 34 of 34 trades from Sept 23 to Oct 28, 2026. Emulator only, not TradingView.
