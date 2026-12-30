@@ -216,6 +216,11 @@ on ES1!, raise "Risk per trade" (for example to $15,000 with a $1,000,000 accoun
   prop firm's loss limit before copying the position size.
 - Change settings on older data only, then check them on recent data you haven't looked at. Paper trade first.
 
+## Clean chart version (`quant_orb_clean.pine`, "QORB")
+The 3-in-1 as an indicator instead of a strategy, so TradingView adds no trade arrows and there is nothing to switch off. Same rules and same trades
+(347 of 347 against the strategy version on 1, 5 and 15-minute charts, in the emulator). Settings are numbers, colors and sizes; risk 0 turns a setup
+off. It has no Strategy Report; use `quant_orb_both.pine` for that.
+
 ## Breakouts, scalps and reversals in one script (`quant_orb_both.pine`, "Quant ORB 3-in-1")
 Each has its own position, stop and take profit. Every rule, size, line, color and text size is a setting; the defaults are what was tested.
 - **Breakout** = the hold-for-the-day rules, **Scalp** = the scalper's rules (both on the yellow candle).
