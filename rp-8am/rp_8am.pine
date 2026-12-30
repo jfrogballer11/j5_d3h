@@ -1,12 +1,13 @@
 //@version=6
-// 8AM Break and Retest - for Micro S&P futures (MES1!), 5-minute chart (1-minute works too)
+// 8AM Break and Retest - for Micro Nasdaq futures (MNQ1!), on 1, 5 or 15-minute charts
 // Coded from what RP Profits says in "The 'One Candle' Futures Strategy I Will Use For Life". Not made or approved by RP Profits.
 //   1. Box     - high, low and middle of the 8:00-8:15 am New York candle, wicks included
-//   2. Skip    - no trade if the box is under 5 or over 20 points
+//   2. Skip    - no trade if the box is under 0.07% or over 0.29% of the price.
+//                His 5 and 20 points are for the S&P; this is the same size on the Nasdaq (about 20 to 80 points at 28,000)
 //   3. Break   - a 5-minute candle closes outside the box
 //   4. Retest  - from 9:30, price comes back to the broken edge and a 5-minute candle closes back outside (painted yellow)
-//   5. Entry   - open of the next candle; one trade a day; no new trades after 11:00
-//   6. Stop    - 1 point past the other side of the box; Target 3x the risk; closed by 4:00 pm
+//   5. Entry   - open of the next candle; one trade a day; no new trades after 11:00. On 15 minutes it can enter later
+//   6. Stop    - 1 point past the other side of the box; Take profit 3x the risk; closed by 4:00 pm
 // Our choices where the video leaves it open: the edge (not the middle), 9:30 start, 1 point of wiggle room, 4:00 pm exit, 1 contract.
 strategy("8AM Break and Retest", shorttitle = "8AM", overlay = true, initial_capital = 10000,
      commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1,
@@ -15,8 +16,8 @@ strategy("8AM Break and Retest", shorttitle = "8AM", overlay = true, initial_cap
 
 // ---------------- Fixed rules ----------------
 string tz        = "America/New_York"
-float  minBox    = 5        // points
-float  maxBox    = 20       // points
+float  minBoxPct = 0.0725   // 5 S&P points at 6,900, as % of price
+float  maxBoxPct = 0.29     // 20 S&P points at 6,900
 float  wiggle    = 1        // stop this many points past the box
 float  targetR   = 3.0
 int    boxStart  = 480      // 8:00, in minutes after midnight
@@ -28,9 +29,8 @@ int    contracts = 1
 color  goldCol   = #f7d23e
 
 chartSec = timeframe.in_seconds()
-if not timeframe.isintraday or (chartSec != 60 and chartSec != 300)
-    runtime.error("Use this script on a 5-minute or 1-minute chart.")
-isES = syminfo.root == "ES" or syminfo.root == "MES"
+if not timeframe.isintraday or (chartSec != 60 and chartSec % 300 != 0) or chartSec > 3600
+    runtime.error("Use this script on a 1, 5 or 15-minute chart.")
 
 f_minOf(int t) => hour(t, tz) * 60 + minute(t, tz)
 openMin  = f_minOf(time)
@@ -38,56 +38,72 @@ closeMin = f_minOf(time_close)
 today    = dayofmonth(time, tz)
 dayOk    = dayofweek(time, tz) != dayofweek.saturday and dayofweek(time, tz) != dayofweek.sunday
 
-// ---------------- The 5-minute candle being built ----------------
-new5 = math.floor(openMin / 5) != math.floor(nz(openMin[1], -5) / 5) or time - nz(time[1]) >= 300000
-end5 = closeMin % 5 == 0
-var float h5 = na
-var float l5 = na
-h5 := new5 ? high : math.max(h5, high)
-l5 := new5 ? low : math.min(l5, low)
-
-// ---------------- The 8:00-8:15 box ----------------
+// ---------------- The 8:00-8:15 box, the break and the retest ----------------
 var float bHi = na
 var float bLo = na
+var float bPx = na          // price when the box closed, used to judge its size
 var int   bDay = na
 var int   bBar = na
 var int   side = 0          // 1 = broke up, -1 = broke down
 var bool  done = false
 var box   zone = na
 var line  midLine = na
-inBox = dayOk and openMin >= boxStart and openMin < boxEnd
-if inBox
-    if na(bDay) or bDay != today or bar_index - bBar > 1000
-        bHi := high
-        bLo := low
-        bDay := today
-        bBar := bar_index
-        side := 0
-        done := false
-        zone := box.new(bar_index, bHi, bar_index + 1, bLo, border_color = color.gray, bgcolor = color.new(color.gray, 85))
-        midLine := line.new(bar_index, hl2, bar_index + 1, hl2, color = color.gray, style = line.style_dashed)
-    else
-        bHi := math.max(bHi, high)
-        bLo := math.min(bLo, low)
-boxMid  = (bHi + bLo) / 2
-width   = bHi - bLo
-dayLive = bDay == today and closeMin > boxStart and closeMin <= flatMin
-sizeOk  = width >= minBox and width <= maxBox
-if dayLive and closeMin <= lastMin
+var float h5 = na           // the 5-minute candle being built (1-minute charts)
+var float l5 = na
+// The 5-minute candles inside each chart candle, so 15-minute and slower charts follow the same rules
+[amT, amH, amL, amC] = request.security_lower_tf(syminfo.tickerid, chartSec % 300 == 0 ? "5" : timeframe.period, [time, high, low, close])
+nAm = dayOk ? array.size(amT) : 0
+bool goLong  = false
+bool goShort = false
+if nAm > 0
+    for i = 0 to nAm - 1
+        int   st = array.get(amT, i)
+        float sh = array.get(amH, i)
+        float sl = array.get(amL, i)
+        float sc = array.get(amC, i)
+        int   om = f_minOf(st)
+        int   cm = om + math.min(chartSec, 300) / 60
+        if om >= boxStart and om < boxEnd
+            if na(bDay) or bDay != today or bar_index - bBar > 1000
+                bHi := sh
+                bLo := sl
+                bDay := today
+                bBar := bar_index
+                side := 0
+                done := false
+                zone := box.new(bar_index, bHi, bar_index + 1, bLo, border_color = color.gray, bgcolor = color.new(color.gray, 85))
+                midLine := line.new(bar_index, hl2, bar_index + 1, hl2, color = color.gray, style = line.style_dashed)
+            else
+                bHi := math.max(bHi, sh)
+                bLo := math.min(bLo, sl)
+            bPx := sc
+        h5 := om % 5 == 0 or na(h5) ? sh : math.max(h5, sh)
+        l5 := om % 5 == 0 or na(l5) ? sl : math.min(l5, sl)
+        if bDay == today and cm % 5 == 0 and cm > boxEnd and cm <= lastMin
+            if cm >= firstMin + 5
+                if side == 1 and l5 <= bHi and sc > bHi
+                    goLong := true
+                    goShort := false
+                if side == -1 and h5 >= bLo and sc < bLo
+                    goShort := true
+                    goLong := false
+            side := sc > bHi ? 1 : sc < bLo ? -1 : side
+width    = bHi - bLo
+tooSmall = width < bPx * minBoxPct / 100
+tooBig   = width > bPx * maxBoxPct / 100
+dayLive  = bDay == today and closeMin > boxStart and closeMin <= flatMin
+if dayLive and openMin < lastMin
     box.set_top(zone, bHi)
     box.set_bottom(zone, bLo)
     box.set_right(zone, bar_index)
-    line.set_y1(midLine, boxMid)
-    line.set_xy2(midLine, bar_index, boxMid)
+    line.set_xy1(midLine, bBar, (bHi + bLo) / 2)
+    line.set_xy2(midLine, bar_index, (bHi + bLo) / 2)
 
 // ---------------- Signal ----------------
-flat   = strategy.position_size == 0
-ready  = dayLive and end5 and closeMin > boxEnd and closeMin <= lastMin and sizeOk and isES and not done and flat and not session.islastbar
-retest = ready and closeMin >= firstMin + 5
-goLong  = retest and side == 1 and l5 <= bHi and close > bHi
-goShort = retest and side == -1 and h5 >= bLo and close < bLo
-if dayLive and end5 and closeMin > boxEnd
-    side := close > bHi ? 1 : close < bLo ? -1 : side
+flat    = strategy.position_size == 0
+ready   = dayLive and closeMin <= lastMin and not tooSmall and not tooBig and not done and flat and not session.islastbar
+goLong  := ready and goLong and close > bHi       // price must still be outside when the chart candle closes
+goShort := ready and goShort and close < bLo
 
 // ---------------- Trade management ----------------
 var int    tDir = 0
@@ -122,7 +138,7 @@ if tDir != 0
     label.set_xy(stopLab, bar_index, tStop)
     label.set_xy(targetLab, bar_index, tTarget)
     label.set_text(entryLab, f_px("Entry", tEntry))
-    label.set_text(targetLab, f_px("Target", tTarget))
+    label.set_text(targetLab, f_px("Take profit", tTarget))
 if justClosed
     if strategy.closedtrades > 0
         n = strategy.closedtrades - 1
@@ -143,10 +159,10 @@ if goLong or goShort
     riskBox := box.new(bar_index, math.max(tEntry, tStop), bar_index + 1, math.min(tEntry, tStop), border_color = na, bgcolor = color.new(#ef5350, 80))
     entryLab := f_tag(bar_index + 1, tEntry, f_px("Entry", tEntry), #2962ff)
     stopLab := f_tag(bar_index + 1, tStop, f_px("Stop", tStop), #d32f2f)
-    targetLab := f_tag(bar_index + 1, tTarget, f_px("Target", tTarget), #2e7d32)
+    targetLab := f_tag(bar_index + 1, tTarget, f_px("Take profit", tTarget), #2e7d32)
     lastSig := (goLong ? "BUY " : "SELL ") + str.format_time(time_close, "MMM d, h:mm a", tz)
     label.new(bar_index, goLong ? low : high, goLong ? "BUY" : "SELL", style = goLong ? label.style_label_up : label.style_label_down, color = goldCol, textcolor = color.black, size = size.normal)
-    alert("8AM " + (goLong ? "BUY " : "SELL ") + syminfo.ticker + " | " + f_px("entry ~", tEntry) + " | " + f_px("stop", tStop) + " | " + f_px("target", tTarget), alert.freq_once_per_bar_close)
+    alert("8AM " + (goLong ? "BUY " : "SELL ") + syminfo.ticker + " | " + f_px("entry ~", tEntry) + " | " + f_px("stop", tStop) + " | " + f_px("take profit", tTarget), alert.freq_once_per_bar_close)
 
 if not flat and (closeMin >= flatMin or openMin < boxStart or session.islastbar)
     strategy.close_all(comment = "Day End", immediately = true)
@@ -154,21 +170,20 @@ if not flat and (closeMin >= flatMin or openMin < boxStart or session.islastbar)
 barcolor(goLong or goShort ? goldCol : na, title = "Signal candle")
 
 // ---------------- What to do now (top right) ----------------
-var table tb = table.new(position.top_right, 1, 4, bgcolor = #1e222d, border_width = 1)
+var table tb = table.new(position.top_right, 1, 5, bgcolor = #1e222d, border_width = 1)
 f_row(int row, string txt, color c) =>
     table.cell(tb, 0, row, txt, text_color = c, text_size = size.normal, text_halign = text.align_left)
 if barstate.islast
-    table.clear(tb, 0, 0, 0, 3)
-    if not isES
-        f_row(0, "This one is for the S&P. Open MES1!", goldCol)
-    else if tDir != 0
+    table.clear(tb, 0, 0, 0, 4)
+    if tDir != 0
         f_row(0, tDir == 1 ? "BUY" : "SELL", goldCol)
         f_row(1, f_px("Entry", tEntry), color.white)
         f_row(2, f_px("Stop", tStop), #ff8a80)
-        f_row(3, f_px("Target", tTarget), #a5d6a7)
+        f_row(3, f_px("Take profit", tTarget), #a5d6a7)
+        f_row(4, "Get out by 4:00 pm New York", color.white)
     else
         string msg = "No trade now. Look 9:30-11:00 am New York"
         if dayLive and closeMin >= boxEnd and closeMin < lastMin
-            msg := width < minBox ? "Skip today: box under 5 points" : width > maxBox ? "Skip today: box over 20 points" : done ? "Done for today" : side == 0 ? "Waiting for a break" : side == 1 ? "Broke up. Waiting for the retest" : "Broke down. Waiting for the retest"
+            msg := tooSmall ? "Skip today: box too small" : tooBig ? "Skip today: box too big" : done ? "Done for today" : side == 0 ? "Waiting for a break" : side == 1 ? "Broke up. Waiting for the retest" : "Broke down. Waiting for the retest"
         f_row(0, msg, color.white)
         f_row(1, "Last signal: " + lastSig, goldCol)
