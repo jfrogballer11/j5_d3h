@@ -230,6 +230,15 @@ MNQ, then checked on NQ from 2010 to April 2019, which was not used to find it. 
 Before 2019 the whole script barely broke even, and reversals lost money (-$1,509 with the rule). Letting reversals run to 3x until the close made
 that worse (-$3,155), so its better 2019-2026 result may not last. The tables below are from before this rule.
 
+### Ideas from the Kalshi bot, tested here (1 contract each, with the opening direction rule)
+- **Volume check:** already in use for scalps and reversals.
+- **Waiting for a better price (limit orders):** worse for all three together. MNQ fell from +$43,812 to between +$8,651 and +$23,898.
+- **Pattern forecast (60% of the 15 best matches agree):** scalps got worse. Reversals did better per trade but total profit fell from about $9,800
+  to $5,600 on MNQ. Not added.
+- **Luck check (days redrawn at random 4,000 times, 95% range):** MNQ 2019-2026 +$27,506 to +$60,452. NQ 2010-2019 -$2,190 to +$5,842, so no proven
+  edge in the older years. The range does not count the many ideas tried, so it looks better than it should.
+- **Bet size (quarter Kelly):** about $6,300 of account per 1 contract of each setup on 2019-2026 results, $8,700 on 2010-2019 results.
+
 ## Clean chart version (`quant_orb_clean.pine`, "QORB")
 The 3-in-1 as an indicator instead of a strategy, so TradingView adds no trade arrows and there is nothing to switch off. Same rules and same trades
 (347 of 347 against the strategy version on 1, 5 and 15-minute charts, in the emulator). Settings are numbers, colors and sizes; risk 0 turns a setup
