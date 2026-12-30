@@ -16,7 +16,8 @@ strategy("Quant ORB", shorttitle = "QORB", overlay = true, initial_capital = 100
      max_lines_count = 500, max_boxes_count = 500, max_labels_count = 500)
 
 // ---------------- Fixed rules ----------------
-string tz        = "America/New_York"
+string tz        = "America/New_York"   // the rules follow the New York open
+string showTz    = "America/Chicago"    // times shown on the chart are Central
 float  riskUsd   = 500      // dollars risked per trade
 float  maxLev    = 10       // largest position, as a multiple of the account (avoids margin rejections)
 float  targetR   = 1.25     // target, in multiples of the risk
@@ -312,7 +313,7 @@ if goLong or goShort
     entryLab := f_tag(bar_index + 1, tEntry, f_px("Entry", tEntry), #2962ff)
     stopLab := f_tag(bar_index + 1, tStop, f_px("Stop", tStop), #d32f2f)
     targetLab := f_tag(bar_index + 1, tTarget, f_px("Take profit", tTarget), #2e7d32)
-    lastSig := (goLong ? "BUY " : "SELL ") + str.format_time(time_close, "MMM d, h:mm a", tz)
+    lastSig := (goLong ? "BUY " : "SELL ") + str.format_time(time_close, "MMM d, h:mm a", showTz)
     label.new(bar_index, goLong ? low : high, (goLong ? "BUY " : "SELL ") + str.tostring(sigQty), style = goLong ? label.style_label_up : label.style_label_down, color = goldCol, textcolor = color.black, size = size.normal)
     alert("QORB " + (goLong ? "LONG " : "SHORT ") + syminfo.ticker + " x" + str.tostring(sigQty) + " | entry ~" +
          str.tostring(tEntry, format.mintick) + " | stop " + str.tostring(tStop, format.mintick) +
@@ -340,8 +341,8 @@ if barstate.islast
         f_row(1, f_px("Entry", tEntry), color.white)
         f_row(2, f_px("Stop", tStop), #ff8a80)
         f_row(3, f_px("Take profit", tTarget), #a5d6a7)
-        endMin = tStartMin + maxHold
-        f_row(4, "Get out by " + str.tostring((math.floor(endMin / 60) + 11) % 12 + 1) + ":" + str.tostring(endMin % 60, "00") + " New York", color.white)
+        endMin = tStartMin + maxHold - 60     // Central is always one hour behind New York
+        f_row(4, "Get out by " + str.tostring((math.floor(endMin / 60) + 11) % 12 + 1) + ":" + str.tostring(endMin % 60, "00") + " Central", color.white)
     else
-        f_row(0, dayLive and closeMin < cutoffMin ? "Waiting for a yellow candle" : "No trade now. Look 10:00-11:30 am New York", color.white)
+        f_row(0, dayLive and closeMin < cutoffMin ? "Waiting for a yellow candle" : "No trade now. Look 9:00-10:30 am Central", color.white)
         f_row(1, "Last signal: " + lastSig, goldCol)

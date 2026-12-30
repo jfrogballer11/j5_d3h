@@ -23,7 +23,7 @@ There are no settings: the rules are fixed near the top of `quant_orb.pine`.
 
 On the chart: yellow candle = breakout signal, green box = profit zone, red box = risk zone, dark lines = overnight high and low.
 Each trade has a BUY or SELL tag, colored Entry, Stop and Take profit prices, and an EXIT tag with the result. The box at the top right says what to
-do now and when the last signal was.
+do now and when the last signal was. Times shown on the chart are Central; the rules run on New York time.
 
 **Results further down marked "Hold for the day", and all older tests, came from the hold-for-the-day script,
 `quant_orb_day.pine`**, or earlier versions of it. It used the other side of the range as the stop and held until the target, the stop or 4:45 pm.
