@@ -215,3 +215,16 @@ on ES1!, raise "Risk per trade" (for example to $15,000 with a $1,000,000 accoun
 - The video's own results show a 51-53% win rate and a $20,134 worst drop on $100,000. Check that against your
   prop firm's loss limit before copying the position size.
 - Change settings on older data only, then check them on recent data you haven't looked at. Paper trade first.
+
+## Both strategies in one script (`quant_orb_both.pine`)
+Runs the scalper and the hold-for-the-day strategy side by side, each with its own position, stop and take profit, up to $500 risk each
+(up to $1,000 with both open). No settings, Central times. On 769 of the 1,034 days with a trade, both strategies traded.
+Trades equal the two separate scripts' trades exactly on 1, 5 and 15-minute test data (emulator, not TradingView).
+
+MNQ, May 2019 to Dec 2026, fees and slippage included, worst drop measured by day:
+
+| | $500 risk each | 1 contract each |
+|---|---|---|
+| Day | +$38,694, drop $2,715 | +$24,249, drop $1,978 |
+| Scalp | +$24,305, drop $10,268 | +$6,815, drop $2,056 |
+| Both | +$62,999, drop $10,058, 2023 lost $3,584 | +$31,064, drop $3,006, no losing year |
