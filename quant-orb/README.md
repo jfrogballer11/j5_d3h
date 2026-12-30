@@ -78,6 +78,24 @@ Nasdaq, Jan 2005 - May 2020, momentum + ATR filters:
 The setting **Signal candles** switches to the chart's own candles. The small gaps between the first four rows come from seeing price
 moves inside each candle in more detail. Lower charts load fewer days of history on TradingView.
 
+## Scalp style (default)
+
+Same 15-minute breakout signal and filters, but the stop is the far end of the breakout candle, a trade lasts 60 minutes at most, and no
+new trades start after 11:30. Switch **Style** to "Hold for the day" for the original rules. The results elsewhere in this file are for
+"Hold for the day".
+
+MNQ, May 2019 - Dec 2026, real 1-minute prices, $500 risk, fees and 1 tick slippage:
+
+| Style | Trades | Win rate | Net | Profit factor | Worst drop |
+|---|---|---|---|---|---|
+| Scalp | 861 | 50% | +$24,305 | 1.18 | $10,268 |
+| Hold for the day | 984 | 55% | +$38,694 | 1.32 | $2,715 |
+
+- Scalp by year: 2019 +$4,970, 2020 +$822, 2021 +$7,857, 2022 +$2,641, 2023 -$5,039, 2024 +$5,215, 2025 +$4,442, 2026 +$3,397.
+- Settings were picked on 2019-2022 (+$16,290); 2023-2026 was unseen (+$8,014, profit factor 1.12), which is weak enough to be luck.
+- Faster versions failed: of 216 tests using 1 and 5-minute signals, 25 made money in both periods.
+- The script in a Pine emulator took the same 112 trades as this test from Jan 23 to Dec 28, 2026 (+$4,254 against +$4,264).
+
 ## Nasdaq futures, full history (real CME prices)
 
 1-minute NQ and MNQ prices from Databento (front contract by volume, not back-adjusted), $1,500 risk and "Trade 1 contract anyway" (the defaults are now $500 and "Skip the trade"), 1 tick

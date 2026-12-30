@@ -3,9 +3,11 @@
 // Rebuilt from the @tradex_labs TikTok video ("TradeX QuantORB"); not the creator's code.
 //   1. Range   - high/low of 9:30-9:45 New York time (lines are off by default; turn on "Opening range lines")
 //   2. Signal  - a candle CLOSES outside the range (painted yellow); entry at the next candle's open
-//   3. Stop    - other side of the range; Target 1.25R; stop moves to entry after +1R
+//   3. Stop    - depends on the style (see 5); Target 1.25R; stop moves to entry after +1R
 //   4. Filters - momentum and ATR regime, to skip weak breakouts (relative volume is optional)
-//   5. Exit    - anything still open is closed before the session ends
+//   5. Style   - Scalp (default): stop at the breakout candle, 60 minutes at most, no new trades after 11:30
+//                Hold for the day: stop at the other side of the range, as in the video
+//   6. Exit    - anything still open is closed before the session ends
 // Set up for Nasdaq futures, MNQ1! (Micro) and NQ1! (E-mini), on any chart from 1 minute to 1 hour (signals come from 15-minute candles on all of them). It runs on other markets, but it lost money on the S&P 500 in testing.
 // Default size: MNQ at $500 risk per trade; days when one contract risks more than that are skipped. NQ needs a much higher risk setting.
 // This is a strategy(), so the Strategy Report tab shows its past results.
@@ -15,6 +17,12 @@ strategy("Quant ORB", shorttitle = "QORB", overlay = true, initial_capital = 100
      max_lines_count = 500, max_boxes_count = 500, max_labels_count = 500)
 
 // ---------------- Inputs ----------------
+grpS = "Trading style"
+style    = input.string("Scalp", "Style", options = ["Scalp", "Hold for the day"], group = grpS, tooltip = "Scalp: tight stop at the far end of the breakout candle, out within the time limit below, morning trades only. Hold for the day: stop at the other side of the range, open until target, stop or the close. Hold for the day did better in testing.")
+maxHold  = input.int(60, "Scalp: longest trade (minutes)", minval = 15, maxval = 240, step = 15, group = grpS)
+scalpCut = input.string("11:30", "Scalp: no new trades after", options = ["10:30", "11:00", "11:30", "12:00", "13:00", "15:30"], group = grpS)
+scalp    = style == "Scalp"
+
 grpR = "1) Opening range"
 tz       = input.string("America/New_York", "Time zone", group = grpR)
 rangeStr = input.session("0930-0945", "Opening range", group = grpR)
@@ -23,13 +31,13 @@ weekdays = input.bool(true, "Weekdays only", group = grpR)
 
 grpT = "2) Trade rules"
 dirIn     = input.string("Both", "Direction", options = ["Both", "Long only", "Short only"], group = grpT)
-stopPct   = input.float(100, "Stop, % of range", minval = 10, maxval = 200, step = 5, group = grpT, tooltip = "100 = the other side of the range.")
+stopPct   = input.float(100, "Stop, % of range (Hold for the day)", minval = 10, maxval = 200, step = 5, group = grpT, tooltip = "100 = the other side of the range.")
 targetR   = input.float(1.25, "Target (R)", minval = 0.1, step = 0.25, group = grpT)
 useBE     = input.bool(true, "Move stop to entry", inline = "be", group = grpT)
 beR       = input.float(1.0, "after (R)", minval = 0.1, step = 0.25, inline = "be", group = grpT)
 allowRev  = input.bool(true, "Allow a second trade the other way", group = grpT, tooltip = "Each direction can trade once per day.")
 revTight  = input.bool(true, "Second trade: stop at signal candle", group = grpT, tooltip = "On = the second trade's stop is the far end of its own signal candle. Off = the other side of the range.")
-cutoffStr = input.string("15:30", "No new trades after", options = ["11:00", "12:00", "13:00", "14:00", "15:00", "15:30", "16:00"], group = grpT)
+cutoffStr = input.string("15:30", "No new trades after (Hold for the day)", options = ["11:00", "12:00", "13:00", "14:00", "15:00", "15:30", "16:00"], group = grpT)
 flatStr   = input.string("16:45", "Close open trades at", options = ["15:45", "16:00", "16:15", "16:30", "16:45"], group = grpT)
 
 grpF = "3) Filters"
@@ -68,7 +76,7 @@ f_mins(string s) =>
 f_sess(string s, int i) =>
     int(str.tonumber(str.substring(s, i, i + 2)) * 60 + str.tonumber(str.substring(s, i + 2, i + 4)))
 f_minOf(int t) => hour(t, tz) * 60 + minute(t, tz)
-cutoffMin = f_mins(cutoffStr)
+cutoffMin = f_mins(scalp ? scalpCut : cutoffStr)
 flatMin   = f_mins(flatStr)
 rsMin     = f_sess(rangeStr, 0)     // range start, minutes after midnight
 reMin     = f_sess(rangeStr, 5)     // range end
@@ -246,8 +254,8 @@ rawLong  = canEnter and longOk and close > rHi
 rawShort = canEnter and shortOk and close < rLo
 
 rangeW = rHi - rLo
-stopL = revTight and shortDone ? sigLo : rHi - rangeW * stopPct / 100
-stopS = revTight and longDone ? sigHi : rLo + rangeW * stopPct / 100
+stopL = scalp or revTight and shortDone ? sigLo : rHi - rangeW * stopPct / 100
+stopS = scalp or revTight and longDone ? sigHi : rLo + rangeW * stopPct / 100
 sigStop = rawLong ? stopL : rawShort ? stopS : na
 sigRisk = math.abs(close - sigStop)
 lot = nz(syminfo.mincontract, 1) > 0 ? nz(syminfo.mincontract, 1) : 1
@@ -272,6 +280,7 @@ var float tTarget = na
 var bool  tBE = false
 var float tBest = na        // furthest price in the trade's favor
 var int   tBar = na
+var int   tStartMin = na    // clock minute the trade was opened
 var int   tClosedBefore = 0
 var box   profitBox = na
 var box   riskBox = na
@@ -337,6 +346,7 @@ if justClosed
 if goLong or goShort
     tDir := goLong ? 1 : -1
     tBar := bar_index
+    tStartMin := closeMin
     tClosedBefore := strategy.closedtrades
     tEntry := close
     tInitStop := math.round_to_mintick(sigStop)
@@ -363,6 +373,10 @@ if goLong or goShort
          str.tostring(tEntry, format.mintick) + " | stop " + str.tostring(tStop, format.mintick) +
          " | target " + str.tostring(tTarget, format.mintick) +
          (isNas ? " | fits your risk: " + f_sizes(sigRisk) : ""), alert.freq_once_per_bar_close)
+
+// Scalp: out when the time limit is up
+if scalp and not flat and closeMin - tStartMin >= maxHold
+    strategy.close_all(comment = "Time Exit", immediately = true)
 
 // Close before the session ends. Also catches early-close days and charts that stop at 4 pm.
 if not flat and (closeMin >= flatMin or openMin < 570 or session.islastbar or tBar < rBar)
