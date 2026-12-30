@@ -239,6 +239,15 @@ that worse (-$3,155), so its better 2019-2026 result may not last. The tables be
   edge in the older years. The range does not count the many ideas tried, so it looks better than it should.
 - **Bet size (quarter Kelly):** about $6,300 of account per 1 contract of each setup on 2019-2026 results, $8,700 on 2010-2019 results.
 
+### Trader Kane's model (Chart Fanatics video HNuRp9Z1bMs), tested and not added
+Rules as coded: 9:30-11:30 am New York, price sweeps the previous hour's high or low (optionally the previous 4-hour one too), a 1, 3, 5 or 15-minute
+candle closes back inside with the hourly candle flipped, stop past the sweep, target 50% of the range or 2R, stop to entry at 1R or never.
+- MNQ 2019-2026: 54 of 55 versions lost money, the other made $140. NQ 2010-2019: all 55 lost.
+- His Nasdaq / S&P divergence (15-minute index prices, 2005-2020, only the case where the Nasdaq sweeps and the S&P does not): all lost, and
+  trades with the divergence did worse than trades without it.
+- As a filter on our own reversals, the sweep of the last hour or 4 hours helped in some years and hurt in others.
+- Not tested: his own judgment on which setups to take, inversion gaps, recent S&P futures.
+
 ## Clean chart version (`quant_orb_clean.pine`, "QORB")
 The 3-in-1 as an indicator instead of a strategy, so TradingView adds no trade arrows and there is nothing to switch off. Same rules and same trades
 (347 of 347 against the strategy version on 1, 5 and 15-minute charts, in the emulator). Settings are numbers, colors and sizes; risk 0 turns a setup
