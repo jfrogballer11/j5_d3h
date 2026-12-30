@@ -9,7 +9,7 @@ what is said and shown on screen, not a copy.
 | Rule | Setting | Where it comes from |
 |---|---|---|
 | Opening range | 9:30-9:45 am New York, high and low | Said in the video |
-| Signal | A candle **closes** outside the range and is painted gold | Said and shown |
+| Signal | A candle **closes** outside the range and is painted yellow | Said and shown |
 | Entry | Open of the next candle | Shown |
 | Stop | Other side of the range | Shown |
 | Target | 1.25R (1.25 x the distance to the stop) | Worked out from the first video. The second video's trades work out to 1.0R; change "Target (R)" to match it |
@@ -24,9 +24,9 @@ what is said and shown on screen, not a copy.
 | No new trades after | 3:30 pm | **My guess** |
 
 ## On the chart
-- Yellow lines = opening range. Gray lines = overnight high and low (information only).
-- Gold candle = breakout signal. Green box = profit zone, red box = risk zone.
-- Small gray x = a breakout the filters skipped. A later candle can still trigger.
+- Dark lines (light on a dark chart) = overnight high and low, information only. Opening range lines are off by default.
+- Yellow candle = breakout signal. Green box = profit zone, red box = risk zone.
+- Small gray x (off by default) = a breakout the filters skipped. A later candle can still trigger.
 
 ## Install
 Do this once in a browser at tradingview.com (the phone app can't edit Pine scripts):
@@ -52,7 +52,7 @@ Oct 19 - Dec 29, 2026, 15-minute chart, momentum filter (ATR filter had too litt
 
 - These two rows used $1,500 risk and "Trade 1 contract anyway". The defaults are now $500 and "Skip the trade", so NQ takes almost
   no trades unless you raise the risk (one contract risked about $3,900 on a typical day).
-- The info table and alerts show how many micros or minis fit the risk limit, on either chart.
+- The info table (off by default) and alerts show how many micros or minis fit the risk limit, on either chart.
 - Results elsewhere in this file used "Skip the trade" unless they say otherwise.
 - On NQ, set commission in the Properties tab to what your broker charges.
 

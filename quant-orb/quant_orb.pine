@@ -1,8 +1,8 @@
 //@version=6
 // Quant ORB - opening range breakout (9:30-9:45 am New York)
 // Rebuilt from the @tradex_labs TikTok video ("TradeX QuantORB"); not the creator's code.
-//   1. Range   - high/low of 9:30-9:45 New York time (yellow lines)
-//   2. Signal  - a candle CLOSES outside the range (painted gold); entry at the next candle's open
+//   1. Range   - high/low of 9:30-9:45 New York time (lines are off by default; turn on "Opening range lines")
+//   2. Signal  - a candle CLOSES outside the range (painted yellow); entry at the next candle's open
 //   3. Stop    - other side of the range; Target 1.25R; stop moves to entry after +1R
 //   4. Filters - momentum and ATR regime, to skip weak breakouts (relative volume is optional)
 //   5. Exit    - anything still open is closed before the session ends
@@ -49,11 +49,12 @@ maxLev  = input.float(10, "Max position value (x account)", minval = 0.1, step =
 oneMin  = input.string("Skip the trade", "If 1 contract risks more than that", options = ["Skip the trade", "Trade 1 contract anyway"], group = grpP, tooltip = "Matters most on NQ, where 1 contract is 10 times the size of 1 MNQ. Trading 1 anyway means risking MORE than the amount above.")
 
 grpD = "Display"
+showRange = input.bool(false, "Opening range lines", group = grpD)
 showON    = input.bool(true, "Overnight high/low lines", group = grpD)
 showBoxes = input.bool(true, "Trade boxes and price tags", group = grpD)
-showSkip  = input.bool(true, "Mark filtered-out breakouts (x)", group = grpD)
-showTable = input.bool(true, "Info table", group = grpD)
-goldCol   = input.color(#f2cb3d, "Signal candle", group = grpD)
+showSkip  = input.bool(false, "Mark filtered-out breakouts (x)", group = grpD)
+showTable = input.bool(false, "Info table", group = grpD)
+goldCol   = input.color(#f7d23e, "Signal candle", group = grpD)
 upCol     = input.color(#4caf50, "Profit zone", group = grpD)
 dnCol     = input.color(#ef5350, "Risk zone", group = grpD)
 
@@ -108,20 +109,32 @@ sigVol = accVol
 // ---------------- Overnight high / low (6 pm to the range) ----------------
 overnight = openMin >= 1080 or closeMin <= 570
 onStart   = overnight and not overnight[1]
+darkBg = color.r(chart.bg_color) + color.g(chart.bg_color) + color.b(chart.bg_color) < 384
+inkCol = darkBg ? #d1d4dc : #131722     // dark lines on a white chart, light lines on a dark one
 var float onHi = na
 var float onLo = na
-var int onHiBar = na
-var int onLoBar = na
+var line  onHiLine = na
+var line  onLoLine = na
 if onStart
     onHi := na
     onLo := na
+    if showON
+        onHiLine := line.new(bar_index, high, bar_index + 1, high, color = inkCol)
+        onLoLine := line.new(bar_index, low, bar_index + 1, low, color = inkCol)
 if overnight
     if na(onHi) or high > onHi
         onHi := high
-        onHiBar := bar_index
+        if not na(onHiLine)
+            line.set_xy1(onHiLine, bar_index, onHi)
+            line.set_y2(onHiLine, onHi)
     if na(onLo) or low < onLo
         onLo := low
-        onLoBar := bar_index
+        if not na(onLoLine)
+            line.set_xy1(onLoLine, bar_index, onLo)
+            line.set_y2(onLoLine, onLo)
+if not na(onHiLine) and (overnight or closeMin <= flatMin)
+    line.set_x2(onHiLine, bar_index + 1)
+    line.set_x2(onLoLine, bar_index + 1)
 
 // ---------------- Opening range ----------------
 var float rHi = na
@@ -132,8 +145,6 @@ var bool  longDone = false
 var bool  shortDone = false
 var line  hiLine = na
 var line  loLine = na
-var line  onHiLine = na
-var line  onLoLine = na
 var float dayOpen = na
 var float rthClose = na
 var float prevClose = na
@@ -162,13 +173,9 @@ if dayOk and nSub > 0
 if newRange
     longDone := false
     shortDone := false
-    hiLine := line.new(bar_index, rHi, bar_index + 1, rHi, color = goldCol)
-    loLine := line.new(bar_index, rLo, bar_index + 1, rLo, color = goldCol)
-    onHiLine := na
-    onLoLine := na
-    if showON and not na(onHi)
-        onHiLine := line.new(math.max(onHiBar, bar_index - 4000), onHi, bar_index + 1, onHi, color = color.gray)
-        onLoLine := line.new(math.max(onLoBar, bar_index - 4000), onLo, bar_index + 1, onLo, color = color.gray)
+    if showRange
+        hiLine := line.new(bar_index, rHi, bar_index + 1, rHi, color = goldCol)
+        loLine := line.new(bar_index, rLo, bar_index + 1, rLo, color = goldCol)
 inRange = rDay == today and closeMin <= reMin and closeMin > rsMin
 
 // The day is live from the range until the flat time, on that same date only
@@ -178,9 +185,6 @@ if dayLive and not na(hiLine)
     line.set_xy2(hiLine, bar_index, rHi)
     line.set_y1(loLine, rLo)
     line.set_xy2(loLine, bar_index, rLo)
-    if not na(onHiLine)
-        line.set_x2(onHiLine, bar_index)
-        line.set_x2(onLoLine, bar_index)
 
 // ---------------- Filters ----------------
 f_atrRegime() =>
@@ -271,6 +275,8 @@ var int   tBar = na
 var int   tClosedBefore = 0
 var box   profitBox = na
 var box   riskBox = na
+var line  targetLine = na
+var line  stopLine = na
 var label entryLab = na
 var label stopLab = na
 var label targetLab = na
@@ -312,6 +318,10 @@ if tDir != 0 and showBoxes
     box.set_bottom(riskBox, math.min(tEntry, tStop))
     box.set_right(profitBox, bar_index)
     box.set_right(riskBox, bar_index)
+    line.set_xy1(targetLine, tBar, tTarget)
+    line.set_xy2(targetLine, bar_index, tTarget)
+    line.set_xy1(stopLine, tBar, tStop)
+    line.set_xy2(stopLine, bar_index, tStop)
     label.set_xy(entryLab, bar_index, tEntry)
     label.set_xy(stopLab, bar_index, tStop)
     label.set_xy(targetLab, bar_index, tTarget)
@@ -344,6 +354,8 @@ if goLong or goShort
     if showBoxes
         profitBox := box.new(bar_index, math.max(tEntry, tTarget), bar_index + 1, math.min(tEntry, tTarget), border_color = na, bgcolor = color.new(upCol, 82))
         riskBox := box.new(bar_index, math.max(tEntry, tStop), bar_index + 1, math.min(tEntry, tStop), border_color = na, bgcolor = color.new(dnCol, 80))
+        targetLine := line.new(bar_index, tTarget, bar_index + 1, tTarget, color = color.new(inkCol, 30))
+        stopLine := line.new(bar_index, tStop, bar_index + 1, tStop, color = color.new(inkCol, 30))
         entryLab := f_tag(bar_index + 1, tEntry, f_px("Entry", tEntry))
         stopLab := f_tag(bar_index + 1, tStop, f_px("Stop", tStop))
         targetLab := f_tag(bar_index + 1, tTarget, f_px("Target", tTarget))
