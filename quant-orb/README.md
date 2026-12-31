@@ -230,6 +230,20 @@ MNQ, then checked on NQ from 2010 to April 2019, which was not used to find it. 
 Before 2019 the whole script barely broke even, and reversals lost money (-$1,509 with the rule). Letting reversals run to 3x until the close made
 that worse (-$3,155), so its better 2019-2026 result may not last. The tables below are from before this rule.
 
+### Why 2010-2019 only broke even
+1 contract at $2 a point, with the opening direction rule; a limit only fills when price trades through it. Costs are $1.24 in fees plus slippage, slightly rounded.
+
+| | Before costs | Costs | After costs |
+|---|---|---|---|
+| All three, NQ 2010-19 | +$6,234 | $4,453 | +$1,781 |
+| All three, MNQ 2019-26 | +$47,707 | $4,115 | +$43,592 |
+| Breakout only, NQ 2010-19 (806 trades, 50% win) | +$4,693 | $1,602 | +$3,091 |
+| Breakout only, MNQ 2019-26 (690 trades, 58% win) | +$25,832 | $1,346 | +$24,485 |
+
+- **Smaller market:** the usual price was about 4,100 against 15,100, so the same percentage move paid about a quarter as much while costs stayed the same.
+- **Weaker signal:** breakouts made 0.07% of the price per trade before costs, against 0.12% later.
+- **Reversals** made almost nothing before costs and lost $1,548 after them. Breakouts made most of their old profit in 2018 (+$2,022).
+
 ### Ideas from the Kalshi bot, tested here (1 contract each, with the opening direction rule)
 - **Volume check:** already in use for scalps and reversals.
 - **Waiting for a better price (limit orders):** worse for all three together. MNQ fell from +$43,812 to between +$8,651 and +$23,898.
