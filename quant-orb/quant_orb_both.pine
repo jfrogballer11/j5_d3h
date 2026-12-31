@@ -1,18 +1,18 @@
 //@version=6
 // Quant ORB 3-in-1 - breakouts, scalps and reversals for Micro Nasdaq futures (MNQ1!) on 1, 5 or 15-minute charts
 // Based on the @tradex_labs TikTok video ("TradeX QuantORB"); not the creator's code. The scalp and reversal rules are ours.
-// All three use the 9:30-9:45 am New York range and 15-minute candles, and enter at the next candle's open.
+// All three use the 8:30-8:45 am range and 15-minute candles, and enter at the next candle's open.
 //   BREAKOUT - a candle CLOSES outside the range (yellow). Stop at the other side of the range (a second trade uses its yellow
-//              candle), take profit 1.25R, no new trades after 3:30 pm, out by 4:45 pm
-//   SCALP    - same yellow candle. Stop at its far end, take profit 1.25R, out after 60 minutes, no new trades after 11:30 am
+//              candle), take profit 1.25R, no new trades after 2:30 pm, out by 3:45 pm
+//   SCALP    - same yellow candle. Stop at its far end, take profit 1.25R, out after 60 minutes, no new trades after 10:30 am
 //   REVERSAL - price pokes outside the range, then a candle closes back INSIDE (orange). Trades the other way. Stop just past the
-//              furthest price, take profit 2R, out after 60 minutes, no new trades after 11:30 am, always 1 contract
+//              furthest price, take profit 2R, out after 60 minutes, no new trades after 10:30 am, always 1 contract
 // Scalps and reversals also need rising volume (PVO, from the Kalshi 15m Confluence script).
 // Breakouts and scalps skip weak breakouts and move the stop to entry after +1R. All skip very quiet markets.
 // Breakouts and scalps only trade the way the day opened against yesterday's close.
 // A reversal is skipped while a breakout or scalp is open the other way; a new breakout closes a reversal that is in its way.
 // Breakouts and scalps each risk up to $500, so several trades open at once can risk MORE THAN $1,000.
-// Times are Central. Everything can be changed in the settings (gear icon); the defaults are what was tested. The Strategy Report tab shows past results.
+// All times here are Central. Everything can be changed in the settings (gear icon); the defaults are what was tested. The Strategy Report tab shows past results.
 strategy("Quant ORB 3-in-1", shorttitle = "QORB 3in1", overlay = true, initial_capital = 100000,
      commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1,
      margin_long = 7, margin_short = 7, pyramiding = 3, close_entries_rule = "ANY",
@@ -326,7 +326,8 @@ avg15 = request.security(syminfo.tickerid, use15 ? "15" : timeframe.period, f_no
 // Rising volume: PVO above zero and above its signal line, on 15-minute candles (idea from the Kalshi 15m Confluence script)
 f_pvoUp() =>
     float slow = ta.ema(volume, 13)
-    float pvo = slow > 0 ? 100 * (ta.ema(volume, 6) - slow) / slow : na
+    float fast = ta.ema(volume, 6)
+    float pvo = slow > 0 ? 100 * (fast - slow) / slow : na
     float sig = ta.ema(pvo, 5)
     na(sig) ? 1 : pvo > 0 and pvo > sig ? 1 : 0
 volUp = request.security(syminfo.tickerid, use15 ? "15" : timeframe.period, f_pvoUp()) == 1
@@ -449,7 +450,7 @@ f_size(Trade t, float stop) =>
     float byRisk = risk > 0 ? t.riskUsd / (risk * syminfo.pointvalue) : 0.0
     float byCap  = strategy.equity * maxLev / (close * syminfo.pointvalue)
     float most = math.floor(math.min(byRisk, byCap) / lot + 0.000001) * lot
-    most >= lot and t.fixedQty > 0 ? math.max(t.fixedQty, lot) : most
+    most >= lot and t.fixedQty > 0 ? math.min(math.max(t.fixedQty, lot), most) : most
 f_allowed(Trade t, int dir) => t.on and (t.side == "Both" or t.side == (dir == 1 ? "Long only" : "Short only"))
 // Contracts to trade now, 0 = no trade. Breakouts and scalps never hold opposite sides at once.
 f_signal(Trade t, bool free) =>
@@ -609,7 +610,7 @@ if showTb and (barstate.islast or barstate.islastconfirmedhistory)
         f_show(scalp, 1)
         f_show(rev, 2)
     else
-        f_cell(0, 0, dayLive and closeMin < lastLook ? (onR and closeMin < endMinR ? "Waiting for a yellow or orange candle" : "Waiting for a yellow candle") : "No trade now. Look " + f_ct(reMin + 15) + "-" + f_ct(lastLook) + " Central", tbText)
+        f_cell(0, 0, lastLook == 0 ? "All three are switched off" : dayLive and closeMin < lastLook ? (onR and closeMin < endMinR ? "Waiting for a yellow or orange candle" : "Waiting for a yellow candle") : "No trade now. Look " + f_ct(reMin + 15) + "-" + f_ct(lastLook) + " Central", tbText)
         f_cell(0, 1, "Last signal: " + lastSig, goldCol)
         if useGap and dayLive and gapDir != 0
             f_cell(0, 2, gapDir == 1 ? "Opened up: long breakouts only" : "Opened down: short breakouts only", tbText)

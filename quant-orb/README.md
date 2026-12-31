@@ -216,6 +216,23 @@ on ES1!, raise "Risk per trade" (for example to $15,000 with a $1,000,000 accoun
   prop firm's loss limit before copying the position size.
 - Change settings on older data only, then check them on recent data you haven't looked at. Paper trade first.
 
+## Breakout only (`quant_orb_breakout.pine`)
+One setup and nothing else: 8:30-8:45 am Central range, trades only the way the day opened, 15-minute close outside the range, stop at the other side,
+take profit 1.25x the risk, stop to entry after 1x, no new trades after 2:30 pm, out by 3:45 pm. 1 contract, skipped if it risks more than $500.
+
+| 1 contract, fees and slippage included | Trades | Win rate | Result | Worst drop |
+|---|---|---|---|---|
+| MNQ May 2019-Dec 2026, out by 3:45 pm (what the script does) | 690 | 58% | +$24,911 | $1,810 |
+| MNQ May 2019-Dec 2026, out by 3:00 pm | 690 | 58% | +$24,485 | $1,428 |
+| NQ Jun 2010-Apr 2019, out by 3:45 pm, at $2 a point | 806 | 50% | +$3,320 | $689 |
+| NQ Jun 2010-Apr 2019, out by 3:00 pm, at $2 a point | 806 | 50% | +$3,091 | $685 |
+
+**Correction:** the long tests in the sections below closed breakouts at 3:00 pm Central, but the scripts hold them until 3:45 pm. For all three setups together
+the difference is small: +$44,017 instead of +$43,592 (MNQ) and +$2,010 instead of +$1,781 (NQ).
+
+Checked in an emulator, not yet on TradingView: same trades as the 3-in-1 with only breakouts on (67 of 67 on 15-minute, 10 of 10 on 5-minute, same on 1-minute),
+and the same 56 entries as the long test from Feb 20 to Dec 2026.
+
 ## Opening direction rule (3-in-1 and clean version)
 Breakouts and scalps only trade the way the day opened against yesterday's close (4 pm New York). Found by testing 10 other exits and 20 filters on
 MNQ, then checked on NQ from 2010 to April 2019, which was not used to find it. 1 contract each at $2 a point, fees and slippage included:

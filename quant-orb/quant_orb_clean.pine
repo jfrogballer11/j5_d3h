@@ -205,7 +205,8 @@ avg15 = request.security(syminfo.tickerid, use15 ? "15" : timeframe.period, f_no
 // Rising volume: PVO above zero and above its signal line, on 15-minute candles (idea from the Kalshi 15m Confluence script)
 f_pvoUp() =>
     float slow = ta.ema(volume, 13)
-    float pvo = slow > 0 ? 100 * (ta.ema(volume, 6) - slow) / slow : na
+    float fast = ta.ema(volume, 6)
+    float pvo = slow > 0 ? 100 * (fast - slow) / slow : na
     float sig = ta.ema(pvo, 5)
     na(sig) ? 1 : pvo > 0 and pvo > sig ? 1 : 0
 volUp = request.security(syminfo.tickerid, use15 ? "15" : timeframe.period, f_pvoUp()) == 1
@@ -350,7 +351,7 @@ f_size(Trade t, float stop) =>
     float byRisk = risk > 0 ? t.riskUsd / (risk * syminfo.pointvalue) : 0.0
     float byCap  = account * maxLev / (close * syminfo.pointvalue)
     float most = math.floor(math.min(byRisk, byCap) / lot + 0.000001) * lot
-    most >= lot and t.fixedQty > 0 ? math.max(t.fixedQty, lot) : most
+    most >= lot and t.fixedQty > 0 ? math.min(math.max(t.fixedQty, lot), most) : most
 // Contracts to trade now, 0 = no trade. Breakouts and scalps never hold opposite sides at once.
 f_signal(Trade t, bool free) =>
     bool ok = brk != 0 and brk != -gapDir and (volUp or not t.needVol) and free and closeMin <= t.lastEntry and sideNow != -brk and not (brk == 1 ? t.longDone : t.shortDone)
