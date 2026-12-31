@@ -11,8 +11,8 @@
   `quant_orb_breakout.pine` is the breakout setup alone, 1 contract, with a Strategy Report;
   `quant_orb.pine` is the scalper; `quant_orb_day.pine` is the first script, which holds for the day. Test results are in its README.
 - `rp-8am/`: RP Profits' 8 AM break and retest setup for Nasdaq.
-- `kalshi-confluence/`: 15-minute Kalshi BTC/ETH indicator (SSL Hybrid trend, PVO volume, pattern forecast). Branch `claude/funny-fermat-np4r5f` adds
-  a backtest, a price recorder and a limit order simulator.
+- `kalshi-confluence/`: 15-minute Kalshi BTC/ETH indicator (SSL Hybrid trend, PVO volume, pattern forecast). Also here: a backtest
+  (`backtest.py`), a price recorder (`recorder.py`) and a limit order simulator (`limit_orders.py`).
 - `settings-pictures/`, `ssl-guide/`: settings screenshots for SSL Hybrid, Next Pivot and PVO.
 - Videos: when the user sends a video file or link, watch it with `.claude/skills/video-to-skill/scripts/watch.py` (picture and sound, free).
 - Trading NQ or MNQ: read `.claude/skills/nasdaq-futures/SKILL.md` first (contract facts, how it moves, sizing, what was tested).
