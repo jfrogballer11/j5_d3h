@@ -244,6 +244,21 @@ that worse (-$3,155), so its better 2019-2026 result may not last. The tables be
 - **Weaker signal:** breakouts made 0.07% of the price per trade before costs, against 0.12% later.
 - **Reversals** made almost nothing before costs and lost $1,548 after them. Breakouts made most of their old profit in 2018 (+$2,022).
 
+### 1-hour high and low, tested and not added
+Breakout setup only, same filters and exits, 1 contract, at most $500 risk, fees and slippage included. Times are Central.
+
+| High and low used | MNQ 2019-26: trades / win / net | NQ 2010-19: trades / win / net |
+|---|---|---|
+| 8:30-8:45 (now) | 690 / 58% / +$24,485 | 806 / 50% / +$3,091 |
+| 8:30-9:00 | 610 / 60% / +$19,542 | 736 / 51% / +$2,869 |
+| 8:30-9:30 | 477 / 60% / +$10,356 | 638 / 53% / +$2,445 |
+| Last finished hour (from 8:30) | 596 / 58% / +$11,849 | 659 / 52% / +$2,123 |
+| Hour before the open, 7:30-8:30 | 768 / 55% / +$22,232 | 885 / 48% / +$1,369 |
+| Now, and the close must also clear the 7:30-8:30 high or low | 678 / 59% / +$24,614 | 799 / 51% / +$3,272 |
+
+The last row is slightly better in both periods, but it only removes about 1% of trades, too few to mean anything. Other stops and targets on the 1-hour
+range did not beat the current setup.
+
 ### Ideas from the Kalshi bot, tested here (1 contract each, with the opening direction rule)
 - **Volume check:** already in use for scalps and reversals.
 - **Waiting for a better price (limit orders):** worse for all three together. MNQ fell from +$43,812 to between +$8,651 and +$23,898.
