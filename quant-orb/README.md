@@ -230,7 +230,10 @@ take profit 1.25x the risk, stop to entry after 1x, no new trades after 2:30 pm,
 **Correction:** the long tests in the sections below closed breakouts at 3:00 pm Central, but the scripts hold them until 3:45 pm. For all three setups together
 the difference is small: +$44,017 instead of +$43,592 (MNQ) and +$2,010 instead of +$1,781 (NQ).
 
-Checked in an emulator, not yet on TradingView: same trades as the 3-in-1 with only breakouts on (67 of 67 on 15-minute, 10 of 10 on 5-minute, same on 1-minute),
+TradingView's own compiler accepts this script, the 3-in-1 and the indicator with no errors (Jan 2, 2027). On Dec 29-31, 2026, days that were not in any test, it took
+one trade: short on Dec 31 at 9:30 am Central, 27559.25 to 27273.25, +$571.
+
+Trades checked in an emulator, not yet on a TradingView chart: same trades as the 3-in-1 with only breakouts on (67 of 67 on 15-minute, 10 of 10 on 5-minute, same on 1-minute),
 and the same 56 entries as the long test from Feb 20 to Dec 2026.
 
 ## Opening direction rule (3-in-1 and clean version)
