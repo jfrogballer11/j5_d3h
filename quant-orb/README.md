@@ -233,7 +233,11 @@ the difference is small: +$44,017 instead of +$43,592 (MNQ) and +$2,010 instead 
 TradingView's own compiler accepts this script, the 3-in-1 and the indicator with no errors (Jan 2, 2027). On Dec 29-31, 2026, days that were not in any test, it took
 one trade: short on Dec 31 at 9:30 am Central, 27559.25 to 27273.25, +$571.
 
-Trades checked in an emulator, not yet on a TradingView chart: same trades as the 3-in-1 with only breakouts on (67 of 67 on 15-minute, 10 of 10 on 5-minute, same on 1-minute),
+Seen running on a real TradingView chart (MNQ1!, 15-minute, Jan 2, 2027): it took that same Dec 31 short, with the exit on the 11:30 candle.
+**No yellow candle?** Another indicator can paint over it. "Absorption Bubbles" (profitprotrading) recolors high-volume candles pink, rgb(255, 132, 132).
+Hide it, or switch off its candle colors in its Style settings.
+
+Trades checked in an emulator: same trades as the 3-in-1 with only breakouts on (67 of 67 on 15-minute, 10 of 10 on 5-minute, same on 1-minute),
 and the same 56 entries as the long test from Feb 20 to Dec 2026.
 
 ## Opening direction rule (3-in-1 and clean version)
