@@ -240,6 +240,24 @@ Hide it, or switch off its candle colors in its Style settings.
 Trades checked in an emulator: same trades as the 3-in-1 with only breakouts on (67 of 67 on 15-minute, 10 of 10 on 5-minute, same on 1-minute),
 and the same 56 entries as the long test from Feb 20 to Dec 2026.
 
+## All in one (`quant_orb_all.pine`)
+The QORB Breakout trades plus two other indicators from the user's chart, drawn in the same script so nothing covers the yellow candle:
+"Absorption Bubbles" (profitprotrading, MPL 2.0) and the buy and sell words of "SMA 9/50/180 | EMA 20 | BUY/SELL" (mphillipsvzw). Average lines and busy-candle colors are off.
+Same 11 trades as the breakout script on 1, 5 and 15-minute charts (Nov 24-Dec 31, 2026). All 770 bubbles and 277 words match the originals. TradingView's compiler: no errors.
+
+**Tested as trade filters, not used** (MNQ 2019-26 / NQ 2010-19, breakout alone: +$24,911 / +$3,320):
+
+| Only trade when it agrees | MNQ | NQ |
+|---|---|---|
+| Price vs SMA 50 | +$23,672 | +$3,169 |
+| Price vs SMA 180 | +$22,766 | +$2,750 |
+| SMA 9 vs SMA 50 | +$21,995 | +$3,745 |
+| Buy/sell side | +$25,495 | +$3,376 |
+| Bubble in the signal candle | +$9,243 | +$2,228 |
+| Pink or green busy candle | +$18,790 | +$3,671 |
+
+The buy/sell side skips almost nothing (684 of 690 trades left), so its small gain is noise. Trading the buy and sell words alone, 15-minute, day session: +$246 (5,363 trades) and -$9,721 (6,271).
+
 ## Opening direction rule (3-in-1 and clean version)
 Breakouts and scalps only trade the way the day opened against yesterday's close (4 pm New York). Found by testing 10 other exits and 20 filters on
 MNQ, then checked on NQ from 2010 to April 2019, which was not used to find it. 1 contract each at $2 a point, fees and slippage included:

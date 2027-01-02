@@ -9,6 +9,7 @@
 - `quant-orb/`: Nasdaq (MNQ) opening range scripts for TradingView. `quant_orb_both.pine` is the 3-in-1 (breakouts, scalps, reversals) with settings;
   `quant_orb_clean.pine` is the same as a clean indicator;
   `quant_orb_breakout.pine` is the breakout setup alone (the one the user has on the chart), 1 contract, with a Strategy Report and an order flow estimate (shown only);
+  `quant_orb_all.pine` is that breakout plus Absorption Bubbles and buy/sell words, drawn only;
   `quant_orb.pine` is the scalper; `quant_orb_day.pine` is the first script, which holds for the day. Test results are in its README.
 - `rp-8am/`: RP Profits' 8 AM break and retest setup for Nasdaq.
 - `kalshi-confluence/`: 15-minute Kalshi BTC/ETH indicator (SSL Hybrid trend, PVO volume, pattern forecast). Also here: a backtest
