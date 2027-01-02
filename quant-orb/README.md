@@ -294,6 +294,27 @@ if it closed up and selling if it closed down. Breakout setup only, out by 3:45 
 About 93% of the breakouts we already take have order flow on their side, and the ones that did not were no worse. A second way to estimate it (where each candle closed in
 its range) gave +$26,352 / +$3,220 at best: better in one period, worse in the other. 17 versions tried, none clearly better in both, so the switch is off by default.
 
+### "Pro Scalper" scripts from TradingView's search, tested and not added
+Six open-source community scripts, run with their own code and default settings in an emulator on 5-minute bars, 1 contract, $2.24 a round trip.
+The sample is every third block of about 9 weeks: 14 blocks of MNQ (2019-2026) and 16 of NQ (2010-2019, counted at $2 a point).
+
+| Script | MNQ trades, wins | MNQ 2019-26 | NQ 2010-19 |
+|---|---|---|---|
+| QORB Breakout (ours, same weeks) | 265, 58% | **+$9,543** | **+$585** |
+| Fabio Valentini Pro Scalper (PickMyTrade) | 1158, 59% | +$8,362 | -$1,117 |
+| ORB Pro (blitz_algo) | 215, 41% | -$2,913 | +$425 |
+| Pro Scalper v9.0 (heriniaina2022) | 1566, 35% | -$4,475 | -$8,413 |
+| Pro Scalper AI (BullByte) | 830, 48% | -$6,708 | +$73 |
+| Pro Scalper: Kalman (Quantum-Edge-Capital) | 1720, 40% | -$12,227 | -$703 |
+| NQ Phantom Scalper Pro (TradeManager_PRO) | 3433, 24% | -$22,503 | -$12,940 |
+
+- Fabio over all the data: MNQ +$8,377, NQ -$4,278. Its moving stop flatters it on 5-minute bars: with exits replayed on 1-minute bars (worst case inside each minute)
+  it is **-$5,927 on MNQ and -$7,883 on NQ**. It also starts at 9:30 Central on MNQ because its session has no time zone. Starting at 8:30 did worse.
+- ORB Pro can never short: `doShort = shortCondition and not tradesLeft`, while `shortCondition` needs `tradesLeft`.
+- BullByte and Kalman are indicators with no exits, so these rules are ours: trade each Strong or B/S signal from 8:30 am, reverse on the opposite one, flat at 3:40 pm Central.
+- v9.0 took no trades with its $10,000 account (1 MNQ is worth more than that), so it was given a larger one and 4 contracts to split, scored per contract.
+- Our script was tuned on this same data, so its lead is flattered.
+
 ### Ideas from the Kalshi bot, tested here (1 contract each, with the opening direction rule)
 - **Volume check:** already in use for scalps and reversals.
 - **Waiting for a better price (limit orders):** worse for all three together. MNQ fell from +$43,812 to between +$8,651 and +$23,898.
