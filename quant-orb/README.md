@@ -276,6 +276,21 @@ Breakout setup only, same filters and exits, 1 contract, at most $500 risk, fees
 The last row is slightly better in both periods, but it only removes about 1% of trades, too few to mean anything. Other stops and targets on the 1-hour
 range did not beat the current setup.
 
+### Order flow, tested: shown in `quant_orb_breakout.pine`, not used to pick trades
+Real order flow (who hit the bid, who paid the ask) needs paid tick data and was not tested. This is an estimate: each 1-minute candle's volume counts as buying
+if it closed up and selling if it closed down. Breakout setup only, out by 3:45 pm Central, 1 contract, costs included. "Agrees" = more buying for a long, more selling for a short.
+
+| Only take a breakout when | MNQ 2019-26: trades / win / net | NQ 2010-19: trades / win / net |
+|---|---|---|
+| No order flow rule (now) | 690 / 58% / +$24,911 | 806 / 50% / +$3,320 |
+| The yellow candle agrees | 680 / 57% / +$23,579 | 795 / 51% / +$3,238 |
+| The yellow candle agrees, at least 60% | 622 / 58% / +$20,288 | 744 / 51% / +$3,322 |
+| The whole day so far agrees | 679 / 57% / +$22,305 | 784 / 51% / +$3,197 |
+| Order flow is at a new high for the day too | 625 / 57% / +$22,131 | 736 / 51% / +$3,473 |
+
+About 93% of the breakouts we already take have order flow on their side, and the ones that did not were no worse. A second way to estimate it (where each candle closed in
+its range) gave +$26,352 / +$3,220 at best: better in one period, worse in the other. 17 versions tried, none clearly better in both, so the switch is off by default.
+
 ### Ideas from the Kalshi bot, tested here (1 contract each, with the opening direction rule)
 - **Volume check:** already in use for scalps and reversals.
 - **Waiting for a better price (limit orders):** worse for all three together. MNQ fell from +$43,812 to between +$8,651 and +$23,898.

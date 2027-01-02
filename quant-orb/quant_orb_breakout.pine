@@ -7,6 +7,8 @@
 //   5. Stop: the other side of the range (red arrow). It moves to the entry after price has gone 1x the risk your way
 //      (checked when each 15-minute candle closes).
 //   6. Take profit: 1.25x the risk. One trade a day each way at most, none after 2:30 pm, out by 3:45 pm.
+//   Order flow (buying against selling) is shown in the info box. It is an ESTIMATE: each 1-minute candle's volume counts as
+//   buying if it closed up and selling if it closed down. It does not change the trades unless you switch that on.
 // Idea from the @tradex_labs TikTok video ("TradeX QuantORB"); not the creator's code. Past results do not promise future ones.
 strategy("QORB Breakout", shorttitle = "QORB Breakout", overlay = true, initial_capital = 100000,
      commission_type = strategy.commission.cash_per_contract, commission_value = 0.62, slippage = 1,
@@ -19,6 +21,7 @@ qtyB   = input.int(1, "Contracts (0 = as many as the risk allows)", minval = 0, 
 riskB  = input.float(500, "Most to risk per trade ($)", minval = 1, group = gB, tooltip = "Fewer contracts are used if needed to stay under this. The trade is skipped if even 1 would risk more.")
 rrB    = input.float(1.25, "Take profit (x the risk)", minval = 0.1, step = 0.25, group = gB)
 endB   = input.string("14:30", "No new trades after (Central)", options = ["09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00"], group = gB)
+useFlow = input.bool(false, "Only trade when order flow agrees", group = gB, tooltip = "Off is what tested best. On = a long needs more buying than selling in the yellow candle, a short needs more selling.")
 
 gC = "Look"
 goldCol  = input.color(#f7d23e, "Breakout candle", group = gC)
@@ -105,6 +108,37 @@ else
 accNew := slotEnd
 sigHi  = accHi
 sigLo  = accLo
+
+// Order flow estimate: volume of 1-minute candles that closed up (buying) less those that closed down (selling)
+[flO, flC, flV] = request.security_lower_tf(syminfo.tickerid, "1", [open, close, volume])
+var float flPrev = na       // last 1-minute close
+var float candDelta = 0.0   // buying less selling, signal candle
+var float candVol = 0.0
+var float dayDelta = 0.0    // the same since 8:30
+var float dayVol = 0.0
+var bool  flNew = true
+if flNew
+    candDelta := 0.0
+    candVol := 0.0
+if openMin < 570 and closeMin > 570 or openMin == 570
+    dayDelta := 0.0
+    dayVol := 0.0
+if array.size(flC) > 0
+    for i = 0 to array.size(flC) - 1
+        float fo = array.get(flO, i)
+        float fc = array.get(flC, i)
+        float fv = nz(array.get(flV, i))
+        float fd = fc > fo ? fv : fc < fo ? -fv : na(flPrev) ? 0.0 : fc > flPrev ? fv : fc < flPrev ? -fv : 0.0
+        flPrev := fc
+        candDelta += fd
+        candVol += fv
+        dayDelta += fd
+        dayVol += fv
+flNew := slotEnd
+f_buy(float d, float v) => v > 0 ? 50 + 50 * d / v : na      // % of the volume that was buying
+candBuy = f_buy(candDelta, candVol)
+dayBuy  = f_buy(dayDelta, dayVol)
+f_flow(float b) => na(b) ? "no data" : b >= 50 ? str.tostring(b, "#") + "% buying" : str.tostring(100 - b, "#") + "% selling"
 
 // Overnight high / low (6 pm to the range)
 overnight = openMin >= 1080 or closeMin <= 570
@@ -268,6 +302,7 @@ type Trade
     label  entryLab = na
     label  stopLab = na
     label  targetLab = na
+    float  flow = na                // % buying in the yellow candle
 
 var Trade day = Trade.new()
 if newRange
@@ -319,7 +354,8 @@ f_size(Trade t, float stop) =>
     most >= lot and qtyB > 0 ? math.min(math.max(qtyB, lot), most) : most
 isFree = sideNow == 0
 // Contracts to trade now, 0 = no trade
-contracts = brk != 0 and brk != -gapDir and isFree and closeMin <= endMinB and not (brk == 1 ? day.longDone : day.shortDone) ? f_size(day, f_stop(day, brk)) : 0.0
+flowOk = not useFlow or na(candBuy) or brk * (candBuy - 50) > 0
+contracts = brk != 0 and flowOk and brk != -gapDir and isFree and closeMin <= endMinB and not (brk == 1 ? day.longDone : day.shortDone) ? f_size(day, f_stop(day, brk)) : 0.0
 
 // Trade management
 f_manage(Trade t) =>
@@ -365,6 +401,7 @@ f_enter(Trade t, int dir, float qty, float stop) =>
         t.bar := bar_index
         t.qty := qty
         t.entry := close
+        t.flow := candBuy
         t.initStop := stop
         t.stop := t.initStop
         t.target := f_target(t, close, t.initStop, dir)
@@ -380,7 +417,7 @@ f_enter(Trade t, int dir, float qty, float stop) =>
             t.profitBox := box.new(bar_index, math.max(t.entry, t.target), bar_index + 1, math.min(t.entry, t.target), border_color = upCol, bgcolor = color.new(upCol, boxFade))
             t.riskBox := box.new(bar_index, math.max(t.entry, t.stop), bar_index + 1, math.min(t.entry, t.stop), border_color = dnCol, bgcolor = color.new(dnCol, boxFade))
         if showTags
-            t.entryLab := f_arrow(bar_index, dir == 1 ? low : high, dir, (dir == 1 ? "LONG " : "SHORT ") + str.tostring(t.entry, format.mintick), entryCol, "Entry")
+            t.entryLab := f_arrow(bar_index, dir == 1 ? low : high, dir, (dir == 1 ? "LONG " : "SHORT ") + str.tostring(t.entry, format.mintick), entryCol, "Entry. Order flow in the yellow candle: " + f_flow(t.flow) + " (estimate)")
             t.stopLab := f_arrow(bar_index + 1, t.stop, dir, "Stop " + str.tostring(t.stop, format.mintick), stopCol, "Stop")
             t.targetLab := f_tag(bar_index + 1, t.target, f_px("Take profit", t.target), tpCol)
         alert("QORB BREAKOUT" + (dir == 1 ? " LONG " : " SHORT ") + syminfo.ticker + " x" + str.tostring(qty) + " | entry ~" +
@@ -405,7 +442,7 @@ if contracts > 0
 barcolor(contracts > 0 ? goldCol : na, title = "Signal candle")
 
 // Info box
-var table tb = table.new(tbPos == "Top left" ? position.top_left : tbPos == "Top center" ? position.top_center : tbPos == "Bottom right" ? position.bottom_right : tbPos == "Bottom left" ? position.bottom_left : tbPos == "Bottom center" ? position.bottom_center : position.top_right, 1, 5, bgcolor = tbBg, border_width = 1)
+var table tb = table.new(tbPos == "Top left" ? position.top_left : tbPos == "Top center" ? position.top_center : tbPos == "Bottom right" ? position.bottom_right : tbPos == "Bottom left" ? position.bottom_left : tbPos == "Bottom center" ? position.bottom_center : position.top_right, 1, 6, bgcolor = tbBg, border_width = 1)
 f_cell(int col, int row, string txt, color c) =>
     table.cell(tb, col, row, txt, text_color = c, text_size = f_size_(tbSize), text_halign = text.align_left)
 f_ct(int m) =>     // New York clock minutes shown as Central
@@ -413,16 +450,19 @@ f_ct(int m) =>     // New York clock minutes shown as Central
     str.tostring((math.floor(c / 60) + 11) % 12 + 1) + ":" + str.tostring(c % 60, "00") + (c >= 720 ? " pm" : " am")
 // A strategy skips the unfinished live candle, so also draw on the last finished one when the chart loads
 if showTb and (barstate.islast or barstate.islastconfirmedhistory)
-    table.clear(tb, 0, 0, 0, 4)
+    table.clear(tb, 0, 0, 0, 5)
     if day.dir != 0
         f_cell(0, 0, (day.dir == 1 ? "LONG (buy) " : "SHORT (sell) ") + str.tostring(day.qty), goldCol)
         f_cell(0, 1, f_px("Entry", day.entry), tbText)
         f_cell(0, 2, f_px("Stop", day.stop), #ff8a80)
         f_cell(0, 3, f_px("Take profit", day.target), #a5d6a7)
         f_cell(0, 4, "Get out by " + f_ct(flatMin) + " Central", tbText)
+        f_cell(0, 5, "Order flow: " + f_flow(day.flow) + " at the signal, " + f_flow(dayBuy) + " today", tbText)
     else
         bool used = gapDir == 1 ? day.longDone : gapDir == -1 ? day.shortDone : day.longDone and day.shortDone
         f_cell(0, 0, dayLive and used ? "Done for today" : dayLive and not atrOk ? "Skip today: market too quiet" : dayLive and closeMin < endMinB ? "Waiting for a yellow candle" : "No trade now. Look " + f_ct(reMin + 15) + "-" + f_ct(endMinB) + " Central", tbText)
         f_cell(0, 1, "Last signal: " + lastSig, goldCol)
         if dayLive and gapDir != 0
             f_cell(0, 2, gapDir == 1 ? "Opened up: long only" : "Opened down: short only", tbText)
+        if dayLive
+            f_cell(0, 3, "Order flow: " + f_flow(candBuy) + " last 15 min, " + f_flow(dayBuy) + " today", tbText)
